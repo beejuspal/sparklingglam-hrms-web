@@ -6,7 +6,7 @@ Current rules only. Past scope decisions are in `docs/history.md`; `CLAUDE.md` h
 React 19, strict TypeScript, Vite, Tailwind 4. Feature folders under `src/features/<feature>/` own `api.ts` (fetchers, Zod schemas, query keys), pages, forms and tests. TanStack Query for server state, React Router, React Hook Form + Zod, Lucide icons. No other global state library. Add a dependency only when a feature needs it.
 
 ## Current features
-Auth (email OTP), people, attendance and corrections, scheduling (shifts, holidays, BS calendar), leave (types, balances, HR yearly days, requests/approvals), salary structures, payroll runs with settings and festival toggle, payslips with a print view.
+Auth (email OTP), people, attendance and corrections, scheduling (shifts, holidays, BS calendar), leave (types, one shared yearly pool with used-by-type, HR yearly allowance, requests/approvals), salary structures, payroll runs with settings and festival toggle, payslips with a print view.
 
 ## Rules
 - `src/services/api-client.ts` is the only HTTP transport (credentialed fetch, in-memory CSRF, cross-tab refresh). It supports GET/POST/DELETE.

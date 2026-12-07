@@ -1,6 +1,6 @@
 # SparklingGlam HRMS web
 
-React, strict TypeScript, Vite and Tailwind frontend for SparklingGlam HRMS: OTP sign-in, people, attendance and corrections, BS scheduling and calendars, leave (types, balances, requests/approvals, HR yearly days), salary structures, payroll runs with settings and approvals, and payslips with a print view. Server state uses TanStack Query, forms use React Hook Form + Zod, and every response is validated. The scope log is in [docs/history.md](docs/history.md); older phase guides are in `docs/`.
+React, strict TypeScript, Vite and Tailwind frontend for SparklingGlam HRMS: OTP sign-in, people, attendance and corrections, BS scheduling and calendars, leave (types, one shared yearly pool with used-by-type, requests/approvals, HR yearly allowance), salary structures, payroll runs with settings and approvals, and payslips with a print view. Server state uses TanStack Query, forms use React Hook Form + Zod, and every response is validated. The scope log is in [docs/history.md](docs/history.md); older phase guides are in `docs/`.
 
 ## Local setup
 

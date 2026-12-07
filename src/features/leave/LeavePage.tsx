@@ -7,7 +7,7 @@ import { Field, NoAccess, PeopleError } from '../people/shared'
 import { BsDate } from '../scheduling/BsDateField'
 import { getMyBalances, getRequests, leaveKey, requestStatuses, type RequestScope } from './api'
 import { leaveLabel, leaveUnits } from './format'
-import { LeaveBalances, LeaveTypesSection } from './LeaveBalances'
+import { LeaveBalances, LeaveAllowanceSection } from './LeaveBalances'
 
 export function LeavePage() {
   const { data: user } = useCurrentUser()
@@ -28,7 +28,7 @@ export function LeavePage() {
   return <>
     <PageHeader eyebrow="Time away" title="Leave requests" description="Request time away and follow the manager or HR decision." actions={user?.employeeId && permissions.includes('leave.request.create') ? <Link className="primary-button" to="/app/leave/new">Request leave</Link> : undefined} />
     {user?.employeeId && scopes.includes('own') && <div className="auth-panel mt-6"><LeaveBalances balances={balances.data} isLoading={balances.isLoading} error={balances.error} /></div>}
-    {permissions.includes('leave.manage') && <LeaveTypesSection />}
+    {permissions.includes('leave.manage') && <LeaveAllowanceSection />}
     <p className="info-note mt-6">Rejected dates remain normal working dates. Attendance follows actual check-in and checkout; a rejection does not automatically create absence or unpaid leave.</p>
     <form className="auth-panel mt-6 flex flex-wrap items-end gap-4" onSubmit={event => { event.preventDefault(); setFilterStatus(status); setPage(1) }}><Field label="Request scope" htmlFor="leave-scope"><select id="leave-scope" className="text-input" value={currentScope} onChange={event => { setScope(event.target.value as RequestScope); setPage(1) }}>{scopes.map(value => <option key={value} value={value}>{value === 'own' ? 'My requests' : value === 'team' ? 'My team' : 'All requests (HR)'}</option>)}</select></Field><Field label="Request status" htmlFor="leave-status"><select className="text-input" id="leave-status" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{requestStatuses.map(value => <option key={value} value={value}>{leaveLabel(value)}</option>)}</select></Field><button className="secondary-button" type="submit" disabled={query.isFetching}>Apply filters</button><button className="secondary-button" type="button" disabled={query.isFetching} onClick={() => { void query.refetch() }}>Refresh requests</button></form>
     {query.isFetching && <p className="mt-5" role="status">Loading leave requests…</p>}{query.isError && <PeopleError error={query.error} />}

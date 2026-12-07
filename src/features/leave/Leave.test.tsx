@@ -18,8 +18,8 @@ const manager: CurrentUser = { ...owner, id: 'manager-user', employeeId: 'manage
 const request: LeaveRequest = { id: 'request-1', employeeId: 'employee-1', employeeCode: 'SG001', employeeName: owner.displayName, startDate: '2026-11-28', endDate: '2026-11-28', dayPart: 'Full', requestedDays: 1, workingDays: null, reason: 'Family appointment.', status: 'Pending', assignedApproverUserId: null, attachmentId: null, version: 'AAAAAAAAAAE=', createdAtUtc: '2026-11-27T01:00:00Z', decisionAtUtc: null, decisionByUserId: null, remarks: null, warnings: ['Working calendar is not configured.'] }
 const day = { date: '2026-11-28', dayPart: 'Full', requestedUnits: 1, workingUnits: null, calendarKind: 'Unconfigured' }
 const quote = { employeeId: owner.employeeId, startDate: request.startDate, endDate: request.endDate, dayPart: 'Full', requestedDays: 1, workingDays: null, warnings: request.warnings, days: [day] }
-const types = [{ id: 'type-casual', code: 'CL', name: 'Casual Leave', yearlyDays: 12, exceedPolicy: 'Block', isActive: true, version: 'AAAAAAAAAAE=' }, { id: 'type-bereavement', code: 'BL', name: 'Bereavement Leave', yearlyDays: 12, exceedPolicy: 'Warn', isActive: true, version: 'AAAAAAAAAAE=' }]
-const balances = [{ leaveTypeId: 'type-casual', code: 'CL', name: 'Casual Leave', fiscalYear: 2083, fiscalYearLabel: '2083/84', entitlement: 12, used: 11.5, pending: 0, remaining: 0.5, exceedPolicy: 'Block' }]
+const types = [{ id: 'type-casual', code: 'CL', name: 'Casual Leave', exceedPolicy: 'Block', isActive: true }, { id: 'type-sick', code: 'SL', name: 'Sick Leave', exceedPolicy: 'Block', isActive: true }, { id: 'type-bereavement', code: 'BL', name: 'Bereavement Leave', exceedPolicy: 'Warn', isActive: true }]
+const balances = [{ fiscalYear: 2083, fiscalYearLabel: '2083/84', entitlement: 12, used: 11.5, pending: 0, remaining: 0.5, byType: [{ leaveTypeId: 'type-casual', name: 'Casual Leave', used: 7, pending: 0 }, { leaveTypeId: 'type-sick', name: 'Sick Leave', used: 4.5, pending: 0 }] }]
 const detail = (value = request) => ({ request: value, days: [day], history: [{ id: 'h1', actorUserId: owner.id, action: 'Submitted', remarks: null, createdAtUtc: request.createdAtUtc }] })
 
 beforeEach(() => {
@@ -51,7 +51,7 @@ describe('simple leave requests', () => {
     expect(scope).toBe('own')
     expect(screen.queryByText(owner.displayName)).not.toBeInTheDocument()
     expect(await screen.findByText('My leave balance · FY 2083/84')).toBeInTheDocument()
-    expect(screen.queryByText(/Leave types and yearly entitlement/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Yearly leave allowance/)).not.toBeInTheDocument()
     expect(screen.getByText(/Rejected dates remain normal working dates/)).toBeInTheDocument()
   })
   it('submits dates and reason without a quote or configured calendar and reuses the unchanged retry key', async () => {
@@ -101,21 +101,34 @@ describe('simple leave requests', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Choose a PDF or PNG document up to 1 MB.'); expect(uploads).toBe(0)
   })
   it('shows the yearly balance and blocks a casual request beyond it', async () => {
-    server.use(http.post('*/api/v1/leave/quote', () => HttpResponse.json({ ...quote, warnings: ['This request is more than your remaining Casual Leave balance and cannot be submitted.'], balances, exceedsBalance: true })))
+    server.use(http.post('*/api/v1/leave/quote', () => HttpResponse.json({ ...quote, warnings: ['This request is more than your remaining yearly leave balance and cannot be submitted.'], balances, exceedsBalance: true })))
     show(<NewLeaveRequestPage />, '/app/leave/new')
     expect(await screen.findByRole('heading', { name: 'My leave balance · FY 2083/84' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'Casual Leave 7 0' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'Sick Leave 4.5 0' })).toBeInTheDocument()
     await fillDates(); await userEvent.type(screen.getByLabelText('Reason for leave'), request.reason)
     await userEvent.click(screen.getByRole('button', { name: 'Preview dates' }))
-    expect(await screen.findByText(/more than your remaining Casual Leave balance/)).toBeInTheDocument()
+    expect(await screen.findByText(/more than your remaining yearly leave balance and cannot/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Submit leave request' })).toBeDisabled()
   })
   it('allows bereavement leave beyond the balance with a warning', async () => {
-    server.use(http.post('*/api/v1/leave/quote', () => HttpResponse.json({ ...quote, warnings: ['This request is more than your remaining Bereavement Leave balance. It can still be submitted for review.'], exceedsBalance: true })))
+    server.use(http.post('*/api/v1/leave/quote', () => HttpResponse.json({ ...quote, warnings: ['This request is more than your remaining yearly leave balance. Bereavement Leave can still be submitted for review.'], exceedsBalance: true })))
     show(<NewLeaveRequestPage />, '/app/leave/new')
     await fillDates('type-bereavement'); await userEvent.type(screen.getByLabelText('Reason for leave'), request.reason)
     await userEvent.click(screen.getByRole('button', { name: 'Preview dates' }))
-    expect(await screen.findByText(/It can still be submitted for review/)).toBeInTheDocument()
+    expect(await screen.findByText(/Bereavement Leave can still be submitted for review/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Submit leave request' })).toBeEnabled()
+  })
+  it('lets HR change the one yearly allowance shared by all leave types', async () => {
+    let body: unknown
+    server.use(http.get('*/api/v1/leave/allowance', () => HttpResponse.json({ yearlyDays: 12, version: 'AAAAAAAAAAE=' })),
+      http.post('*/api/v1/leave/allowance', async ({ request: incoming }) => { body = await incoming.json(); return HttpResponse.json({ yearlyDays: 15, version: 'AAAAAAAAAAI=' }) }))
+    show(<LeavePage />, '/app/leave', { ...owner, permissions: [...owner.permissions, 'leave.manage'] })
+    const input = await screen.findByLabelText('Leave days per year')
+    expect(input).toHaveValue('12')
+    await userEvent.clear(input); await userEvent.type(input, '15')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(body).toEqual({ yearlyDays: 15, version: 'AAAAAAAAAAE=' }))
   })
 })
 

@@ -9,13 +9,18 @@ export const requestStatuses = ['Pending', 'Approved', 'Rejected', 'Cancelled'] 
 export type DateInput = { startDate: string; endDate: string; dayPart: typeof dayParts[number]; leaveTypeId: string }
 const daySchema = z.object({ date, dayPart: z.enum(dayParts), requestedUnits: z.number(), workingUnits: z.number().nullable(), calendarKind: z.string() })
 export const exceedPolicies = ['Block', 'Warn'] as const
-export const leaveTypeSchema = z.object({ id: z.string(), code: z.string(), name: z.string(), yearlyDays: z.number(), exceedPolicy: z.enum(exceedPolicies), isActive: z.boolean(), version: z.string() })
+export const leaveTypeSchema = z.object({ id: z.string(), code: z.string(), name: z.string(), exceedPolicy: z.enum(exceedPolicies), isActive: z.boolean() })
 export type LeaveType = z.infer<typeof leaveTypeSchema>
-export const balanceSchema = z.object({ leaveTypeId: z.string(), code: z.string(), name: z.string(), fiscalYear: z.number(), fiscalYearLabel: z.string(), entitlement: z.number(), used: z.number(), pending: z.number(), remaining: z.number(), exceedPolicy: z.enum(exceedPolicies) })
+const typeUsageSchema = z.object({ leaveTypeId: z.string().nullable(), name: z.string(), used: z.number(), pending: z.number() })
+/** One shared yearly pool for all leave types in a BS fiscal year. */
+export const balanceSchema = z.object({ fiscalYear: z.number(), fiscalYearLabel: z.string(), entitlement: z.number(), used: z.number(), pending: z.number(), remaining: z.number(), byType: z.array(typeUsageSchema) })
+export const allowanceSchema = z.object({ yearlyDays: z.number(), version: z.string() })
+export type LeaveAllowance = z.infer<typeof allowanceSchema>
 export type LeaveBalance = z.infer<typeof balanceSchema>
 const quoteSchema = z.object({ employeeId: z.string(), startDate: date, endDate: date, dayPart: z.enum(dayParts), requestedDays: z.number(), workingDays: z.number().nullable(), warnings: z.array(z.string()), days: z.array(daySchema), balances: z.array(balanceSchema).nullable().optional(), exceedsBalance: z.boolean().optional() })
 export async function getLeaveTypes(signal?: AbortSignal) { return z.object({ items: z.array(leaveTypeSchema) }).parse(await apiRequest(base + '/types', { signal, renewSession: true })).items }
-export async function updateLeaveType(id: string, body: { yearlyDays: number; version: string }) { return leaveTypeSchema.parse(await apiRequest(base + '/types/' + encodeURIComponent(id), { method: 'POST', body, renewSession: true })) }
+export async function getLeaveAllowance(signal?: AbortSignal) { return allowanceSchema.parse(await apiRequest(base + '/allowance', { signal, renewSession: true })) }
+export async function updateLeaveAllowance(body: { yearlyDays: number; version: string }) { return allowanceSchema.parse(await apiRequest(base + '/allowance', { method: 'POST', body, renewSession: true })) }
 export async function getMyBalances(signal?: AbortSignal) { return z.object({ items: z.array(balanceSchema) }).parse(await apiRequest(base + '/me/balances', { signal, renewSession: true })).items }
 export const requestSchema = z.object({ id: z.string(), employeeId: z.string(), employeeCode: z.string(), employeeName: z.string(), startDate: date, endDate: date, dayPart: z.enum(dayParts), requestedDays: z.number(), workingDays: z.number().nullable(), reason: z.string(), status: z.enum(requestStatuses), assignedApproverUserId: z.string().nullable(), attachmentId: z.string().nullable(), version: z.string(), createdAtUtc: z.string(), decisionAtUtc: z.string().nullable(), decisionByUserId: z.string().nullable(), remarks: z.string().nullable(), warnings: z.array(z.string()), leaveTypeId: z.string().nullable().optional(), leaveTypeName: z.string().nullable().optional() })
 export type LeaveRequest = z.infer<typeof requestSchema>

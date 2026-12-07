@@ -50,7 +50,7 @@ function LeaveForm() {
     if (!validateDates()) return
     if (!reason.trim()) { setValidation('Explain why you are requesting leave.'); return }
     if (file) { setValidation('Upload the selected document or remove it before submitting.'); return }
-    if (blocked) { setValidation('This request is more than your remaining balance for this leave type.'); return }
+    if (blocked) { setValidation('This request is more than your remaining yearly leave balance.'); return }
     submit.mutate()
   }
   function sendDocument() {
