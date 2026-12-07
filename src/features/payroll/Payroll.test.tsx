@@ -10,6 +10,7 @@ import { authenticationChanged } from '../../services/api-client'
 import { meKey, type CurrentUser } from '../auth/api'
 import type { PayrollRunDetail } from './api'
 import { PayrollRunPage } from './PayrollRunPage'
+import { PayrollRunsPage } from './PayrollRunsPage'
 import { PayslipPage } from './PayslipsPage'
 import { SalaryPage } from './SalaryPage'
 
@@ -17,9 +18,9 @@ const session = { id: 's1', authenticatedAtUtc: '2026-11-27T00:00:00Z', absolute
 const hr: CurrentUser = { id: 'hr-user', employeeId: 'hr-employee', displayName: 'Hari HR', email: 'hr@example.test', roles: ['AdminHR'], permissions: ['salary.manage', 'salary.read.own'], session }
 const admin: CurrentUser = { ...hr, id: 'admin-user', employeeId: null, displayName: 'Admin', roles: ['SuperAdmin'], permissions: ['salary.manage', 'payroll.approve'] }
 const staff: CurrentUser = { ...hr, id: 'staff-user', employeeId: 'employee-1', displayName: 'Asha Sharma', roles: ['Employee'], permissions: ['salary.read.own'] }
-const line: PayrollRunDetail['lines'][number] = { id: 'line-1', employeeId: 'employee-1', employeeCode: 'SG001', employeeName: 'Asha Sharma', paidDays: 30, absentDays: 0, basicMonthly: 30000, earnedBasic: 30000, allowances: 2000, includeFestival: false, festivalAmount: null, festival: 0, gross: 32000, ssfEmployee: 3300, ssfEmployer: 6000, cit: 0, tds: 0, otherDeductions: 0, totalDeductions: 3300, net: 28700,
+const line: PayrollRunDetail['lines'][number] = { id: 'line-1', employeeId: 'employee-1', employeeCode: 'SG001', employeeName: 'Asha Sharma', paidDays: 30, absentDays: 0, unpaidLeaveDays: 0, basicMonthly: 30000, earnedBasic: 30000, allowances: 2000, includeFestival: false, festivalAmount: null, festival: 0, gross: 32000, ssfEmployee: 3300, ssfEmployer: 6000, cit: 0, tds: 0, otherDeductions: 0, totalDeductions: 3300, net: 28700,
   items: [{ kind: 'Earning', name: 'Basic salary', amount: 30000 }, { kind: 'Earning', name: 'Transport', amount: 2000 }, { kind: 'Deduction', name: 'SSF employee contribution', amount: 3300 }, { kind: 'Employer', name: 'SSF employer contribution', amount: 6000 }], warnings: [] }
-const run: PayrollRunDetail['run'] = { id: 'run-1', bsYear: 2083, bsMonth: 7, fiscalYear: 2083, fromDate: '2026-10-18', toDate: '2026-11-16', monthDays: 30, status: 'Draft', warnings: ['No income tax slabs are configured for FY 2083/84, so TDS is 0 for everyone.'], employeeCount: 1, totalGross: 32000, totalNet: 28700, createdByUserId: 'hr-user', submittedByUserId: null, submittedAtUtc: null, approvedByUserId: null, approvedAtUtc: null, calculatedAtUtc: '2026-11-17T00:00:00Z', version: 'AAAAAAAAAAE=' }
+const run: PayrollRunDetail['run'] = { id: 'run-1', bsYear: 2083, bsMonth: 7, fiscalYear: 2083, fromDate: '2026-10-18', toDate: '2026-11-16', monthDays: 30, status: 'Draft', warnings: ['No income tax slabs are configured for FY 2083/84, so TDS is 0 for everyone.'], employeeCount: 1, totalGross: 32000, totalNet: 28700, createdByUserId: 'hr-user', submittedByUserId: null, submittedAtUtc: null, approvedByUserId: null, approvedAtUtc: null, calculatedAtUtc: '2026-11-17T00:00:00Z', version: 'AAAAAAAAAAE=', monthEnded: true }
 const detail = (overrides: Partial<typeof run> = {}, lineOverrides: Partial<typeof line> = {}): PayrollRunDetail => ({ run: { ...run, ...overrides }, lines: [{ ...line, ...lineOverrides }], history: [] })
 
 beforeEach(() => {
@@ -50,8 +51,45 @@ describe('payroll run', () => {
   it('does not offer approval to the person who submitted the run', async () => {
     server.use(http.get('*/api/v1/payroll/runs/run-1', () => HttpResponse.json(detail({ status: 'Submitted', submittedByUserId: 'admin-user' }))))
     show(<PayrollRunPage />, '/app/payroll/runs/run-1', '/app/payroll/runs/:id', admin)
-    expect(await screen.findByText(/another administrator must approve it/)).toBeInTheDocument()
+    expect(await screen.findByText(/another administrator \(SuperAdmin or AdminHR\) must approve it/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Approve payroll' })).not.toBeInTheDocument()
+  })
+  it('explains to an approver that a draft must be submitted before Approve appears', async () => {
+    server.use(http.get('*/api/v1/payroll/runs/run-1', () => HttpResponse.json(detail())))
+    show(<PayrollRunPage />, '/app/payroll/runs/run-1', '/app/payroll/runs/:id', admin)
+    expect(await screen.findByText(/Approve appears once the run is submitted/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeEnabled()
+  })
+  it('disables submit and approve while the month is still open', async () => {
+    server.use(http.get('*/api/v1/payroll/runs/run-1', () => HttpResponse.json(detail({ monthEnded: false }))))
+    const first = show(<PayrollRunPage />, '/app/payroll/runs/run-1', '/app/payroll/runs/:id', hr)
+    expect(await screen.findByText(/This month has not ended yet/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Recalculate' })).toBeEnabled()
+    first.unmount()
+    server.use(http.get('*/api/v1/payroll/runs/run-1', () => HttpResponse.json(detail({ status: 'Submitted', submittedByUserId: 'hr-user', monthEnded: false }))))
+    show(<PayrollRunPage />, '/app/payroll/runs/run-1', '/app/payroll/runs/:id', admin)
+    expect(await screen.findByRole('button', { name: 'Approve payroll' })).toBeDisabled()
+  })
+  it('refuses to create a draft for a month after the current BS month', async () => {
+    let created = false
+    server.use(http.get('*/api/v1/payroll/runs', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/calendar/metadata', () => HttpResponse.json({ minAd: '2020-01-01', maxAd: '2035-12-31', minBs: '2076-09-16', maxBs: '2092-09-16', todayAd: '2026-12-07', todayBs: '2083-08-21', timeZoneId: 'Asia/Kathmandu', months: [] })),
+      http.get('*/api/v1/payroll/settings*', () => HttpResponse.json({}, { status: 404 })),
+      http.post('*/api/v1/payroll/runs', () => { created = true; return HttpResponse.json({}, { status: 500 }) }))
+    show(<PayrollRunsPage />, '/app/payroll', '/app/payroll', hr)
+    const month = await screen.findByLabelText('BS month')
+    expect(screen.getByRole('button', { name: 'Create draft run' })).toBeEnabled()
+    fireEvent.change(month, { target: { value: '9' } })
+    expect(await screen.findByText(/can't be created for a future month/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create draft run' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('BS year'), { target: { value: '2084' } })
+    fireEvent.change(month, { target: { value: '1' } })
+    expect(screen.getByRole('button', { name: 'Create draft run' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('BS year'), { target: { value: '2083' } })
+    fireEvent.change(month, { target: { value: '8' } })
+    expect(screen.getByRole('button', { name: 'Create draft run' })).toBeEnabled()
+    expect(created).toBe(false)
   })
   it('waits for the server before showing an approved run', async () => {
     let finish: (() => void) | undefined
@@ -76,6 +114,11 @@ describe('payslip', () => {
     expect(screen.getByText('Net pay NPR 28,700.00')).toBeInTheDocument()
     expect(screen.getByText(/Employer contributions \(not deducted from your pay\): SSF employer contribution NPR 6,000.00/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Print or save as PDF' })).toBeInTheDocument()
+  })
+  it('shows absent days and unpaid leave separately', async () => {
+    server.use(http.get('*/api/v1/payroll/payslips/line-1', () => HttpResponse.json({ lineId: 'line-1', runId: 'run-1', bsYear: 2083, bsMonth: 7, fromDate: run.fromDate, toDate: run.toDate, monthDays: 30, runStatus: 'Approved', organizationName: 'SparklingGlam', approvedAtUtc: '2026-11-18T00:00:00Z', line: { ...line, paidDays: 27, absentDays: 2, unpaidLeaveDays: 1 } })))
+    show(<PayslipPage />, '/app/payslips/line-1', '/app/payslips/:lineId', staff)
+    expect(await screen.findByText(/Paid days 27 of 30 · Absent \(unpaid\) 2 day\(s\) · Unpaid leave 1 day\(s\)/)).toBeInTheDocument()
   })
 })
 

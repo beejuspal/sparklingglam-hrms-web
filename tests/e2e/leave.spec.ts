@@ -16,8 +16,8 @@ for (const width of [1280, 375]) {
     await page.route('**/api/v1/calendar/convert?*', route => { const params = new URL(route.request().url()).searchParams; return route.fulfill({ json: { ad: params.get('ad') ?? '2026-11-28', bs: params.get('bs') ?? '2083-08-12', bsYear: 2083, bsMonth: 8, bsDay: 12, daysInBsMonth: 30 } }) })
     await page.route('**/api/v1/leave/**', route => {
       const path = new URL(route.request().url()).pathname
-      if (path.endsWith('/types')) return route.fulfill({ json: { items: [{ id: 'type-casual', code: 'CL', name: 'Casual Leave', exceedPolicy: 'Block', isActive: true }] } })
-      if (path.endsWith('/me/balances')) return route.fulfill({ json: { items: [{ fiscalYear: 2083, fiscalYearLabel: '2083/84', entitlement: 12, used: 2, pending: 0, remaining: 10, byType: [{ leaveTypeId: 'type-casual', name: 'Casual Leave', used: 2, pending: 0 }] }] } })
+      if (path.endsWith('/types')) return route.fulfill({ json: { items: [{ id: 'type-casual', code: 'CL', name: 'Casual Leave', exceedPolicy: 'Block', isActive: true, isPaid: true }] } })
+      if (path.endsWith('/me/balances')) return route.fulfill({ json: { items: [{ fiscalYear: 2083, fiscalYearLabel: '2083/84', entitlement: 12, used: 2, pending: 0, remaining: 10, byType: [{ leaveTypeId: 'type-casual', name: 'Casual Leave', used: 2, pending: 0, isPaid: true }] }] } })
       if (path.endsWith('/quote')) return route.fulfill({ json: { employeeId: 'employee-1', startDate: request.startDate, endDate: request.endDate, dayPart: request.dayPart, requestedDays: 1, workingDays: null, warnings: request.warnings, days: [day] } })
       if (path.endsWith('/requests') && route.request().method() === 'POST') { submitted = route.request().postDataJSON() as Record<string, unknown>; return route.fulfill({ json: request }) }
       if (path.endsWith('/requests/request-1')) return route.fulfill({ json: { request, days: [day], history: [] } })

@@ -18,8 +18,8 @@ const manager: CurrentUser = { ...owner, id: 'manager-user', employeeId: 'manage
 const request: LeaveRequest = { id: 'request-1', employeeId: 'employee-1', employeeCode: 'SG001', employeeName: owner.displayName, startDate: '2026-11-28', endDate: '2026-11-28', dayPart: 'Full', requestedDays: 1, workingDays: null, reason: 'Family appointment.', status: 'Pending', assignedApproverUserId: null, attachmentId: null, version: 'AAAAAAAAAAE=', createdAtUtc: '2026-11-27T01:00:00Z', decisionAtUtc: null, decisionByUserId: null, remarks: null, warnings: ['Working calendar is not configured.'] }
 const day = { date: '2026-11-28', dayPart: 'Full', requestedUnits: 1, workingUnits: null, calendarKind: 'Unconfigured' }
 const quote = { employeeId: owner.employeeId, startDate: request.startDate, endDate: request.endDate, dayPart: 'Full', requestedDays: 1, workingDays: null, warnings: request.warnings, days: [day] }
-const types = [{ id: 'type-casual', code: 'CL', name: 'Casual Leave', exceedPolicy: 'Block', isActive: true }, { id: 'type-sick', code: 'SL', name: 'Sick Leave', exceedPolicy: 'Block', isActive: true }, { id: 'type-bereavement', code: 'BL', name: 'Bereavement Leave', exceedPolicy: 'Warn', isActive: true }]
-const balances = [{ fiscalYear: 2083, fiscalYearLabel: '2083/84', entitlement: 12, used: 11.5, pending: 0, remaining: 0.5, byType: [{ leaveTypeId: 'type-casual', name: 'Casual Leave', used: 7, pending: 0 }, { leaveTypeId: 'type-sick', name: 'Sick Leave', used: 4.5, pending: 0 }] }]
+const types = [{ id: 'type-casual', code: 'CL', name: 'Casual Leave', exceedPolicy: 'Block', isActive: true, isPaid: true }, { id: 'type-sick', code: 'SL', name: 'Sick Leave', exceedPolicy: 'Block', isActive: true, isPaid: true }, { id: 'type-bereavement', code: 'BL', name: 'Bereavement Leave', exceedPolicy: 'Warn', isActive: true, isPaid: true }]
+const balances = [{ fiscalYear: 2083, fiscalYearLabel: '2083/84', entitlement: 12, used: 11.5, pending: 0, remaining: 0.5, byType: [{ leaveTypeId: 'type-casual', name: 'Casual Leave', used: 7, pending: 0, isPaid: true }, { leaveTypeId: 'type-sick', name: 'Sick Leave', used: 4.5, pending: 0, isPaid: true }] }]
 const detail = (value = request) => ({ request: value, days: [day], history: [{ id: 'h1', actorUserId: owner.id, action: 'Submitted', remarks: null, createdAtUtc: request.createdAtUtc }] })
 
 beforeEach(() => {
@@ -110,6 +110,23 @@ describe('simple leave requests', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Preview dates' }))
     expect(await screen.findByText(/more than your remaining yearly leave balance and cannot/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Submit leave request' })).toBeDisabled()
+  })
+  it('offers unpaid leave outside the pool and never blocks it on the balance', async () => {
+    const unpaid = { id: 'type-unpaid', code: 'UL', name: 'Unpaid Leave', exceedPolicy: 'Block', isActive: true, isPaid: false }
+    server.use(http.get('*/api/v1/leave/types', () => HttpResponse.json({ items: [...types, unpaid] })),
+      http.get('*/api/v1/leave/me/balances', () => HttpResponse.json({ items: [{ ...balances[0]!, byType: [...balances[0]!.byType, { leaveTypeId: 'type-unpaid', name: 'Unpaid Leave', used: 3, pending: 0, isPaid: false }] }] })),
+      http.post('*/api/v1/leave/quote', () => HttpResponse.json({ ...quote, warnings: ['Unpaid leave does not use your yearly leave balance. Approved days are deducted from salary.'], exceedsBalance: false })))
+    show(<NewLeaveRequestPage />, '/app/leave/new')
+    expect(await screen.findByRole('row', { name: /Unpaid Leave.*unpaid, not from the pool.*3 0/ })).toBeInTheDocument()
+    await userEvent.selectOptions(await screen.findByLabelText('Leave type'), await screen.findByRole('option', { name: 'Unpaid Leave (not paid)' }))
+    expect(screen.getByText(/If approved, these days are deducted from your salary/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Start date (BS, inclusive)'), { target: { value: '2083-08-12' } })
+    fireEvent.change(screen.getByLabelText('End date (BS, inclusive)'), { target: { value: '2083-08-12' } })
+    await userEvent.type(screen.getByLabelText('Reason for leave'), request.reason)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Preview dates' })).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: 'Preview dates' }))
+    expect(await screen.findByText(/Approved days are deducted from salary/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit leave request' })).toBeEnabled()
   })
   it('allows bereavement leave beyond the balance with a warning', async () => {
     server.use(http.post('*/api/v1/leave/quote', () => HttpResponse.json({ ...quote, warnings: ['This request is more than your remaining yearly leave balance. Bereavement Leave can still be submitted for review.'], exceedsBalance: true })))

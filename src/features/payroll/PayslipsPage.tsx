@@ -33,7 +33,7 @@ export function PayslipPage() {
     <div className="flex flex-wrap items-start justify-between gap-4 print:hidden"><Link className="underline" to="/app/payslips">Back to my payslips</Link><button className="secondary-button" type="button" onClick={() => window.print()}>Print or save as PDF</button></div>
     <header className="mt-4"><p className="eyebrow">{slip.data.organizationName}</p><h1 id="payslip-title" className="text-2xl font-semibold">Payslip · {monthLabel(slip.data.bsYear, slip.data.bsMonth)}</h1>
       <p className="mt-2">{line.employeeName} · {line.employeeCode}</p>
-      <p className="mt-1 text-sm text-stone-600"><BsDate value={slip.data.fromDate} /> → <BsDate value={slip.data.toDate} /> · Paid days {line.paidDays} of {slip.data.monthDays}{line.absentDays > 0 ? ` · Unpaid absence ${line.absentDays} day(s)` : ''}</p>
+      <p className="mt-1 text-sm text-stone-600"><BsDate value={slip.data.fromDate} /> → <BsDate value={slip.data.toDate} /> · Paid days {line.paidDays} of {slip.data.monthDays}{line.absentDays > 0 ? ` · Absent (unpaid) ${line.absentDays} day(s)` : ''}{line.unpaidLeaveDays > 0 ? ` · Unpaid leave ${line.unpaidLeaveDays} day(s)` : ''}</p>
       {slip.data.runStatus !== 'Approved' && <p className="info-note mt-3">Draft: this payroll is not approved yet.</p>}</header>
     <div className="mt-6 grid gap-6 sm:grid-cols-2">
       <PayTable title="Earnings" rows={earnings} total={line.gross} totalLabel="Gross earnings" />

@@ -9,10 +9,10 @@ export const requestStatuses = ['Pending', 'Approved', 'Rejected', 'Cancelled'] 
 export type DateInput = { startDate: string; endDate: string; dayPart: typeof dayParts[number]; leaveTypeId: string }
 const daySchema = z.object({ date, dayPart: z.enum(dayParts), requestedUnits: z.number(), workingUnits: z.number().nullable(), calendarKind: z.string() })
 export const exceedPolicies = ['Block', 'Warn'] as const
-export const leaveTypeSchema = z.object({ id: z.string(), code: z.string(), name: z.string(), exceedPolicy: z.enum(exceedPolicies), isActive: z.boolean() })
+export const leaveTypeSchema = z.object({ id: z.string(), code: z.string(), name: z.string(), exceedPolicy: z.enum(exceedPolicies), isActive: z.boolean(), isPaid: z.boolean() })
 export type LeaveType = z.infer<typeof leaveTypeSchema>
-const typeUsageSchema = z.object({ leaveTypeId: z.string().nullable(), name: z.string(), used: z.number(), pending: z.number() })
-/** One shared yearly pool for all leave types in a BS fiscal year. */
+const typeUsageSchema = z.object({ leaveTypeId: z.string().nullable(), name: z.string(), used: z.number(), pending: z.number(), isPaid: z.boolean() })
+/** One shared yearly pool for the paid leave types in a BS fiscal year; unpaid leave is listed in byType but not counted. */
 export const balanceSchema = z.object({ fiscalYear: z.number(), fiscalYearLabel: z.string(), entitlement: z.number(), used: z.number(), pending: z.number(), remaining: z.number(), byType: z.array(typeUsageSchema) })
 export const allowanceSchema = z.object({ yearlyDays: z.number(), version: z.string() })
 export type LeaveAllowance = z.infer<typeof allowanceSchema>

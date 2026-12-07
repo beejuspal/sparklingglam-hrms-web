@@ -35,10 +35,12 @@ function NewRunForm({ year: initialYear, month: initialMonth }: { year: number; 
   const [month, setMonth] = useState(String(initialMonth))
   const create = useMutation({ retry: false, mutationFn: () => createRun({ bsYear: Number(year), bsMonth: Number(month) }), onSuccess: async detail => { await client.invalidateQueries({ queryKey: payrollKey }); navigate('/app/payroll/runs/' + detail.run.id) } })
   const valid = /^\d{4}$/.test(year)
-  return <form className="auth-panel mt-6 flex flex-wrap items-end gap-4" onSubmit={event => { event.preventDefault(); if (valid) create.mutate() }}>
+  const future = valid && Number(year) * 12 + Number(month) > initialYear * 12 + initialMonth
+  return <form className="auth-panel mt-6 flex flex-wrap items-end gap-4" onSubmit={event => { event.preventDefault(); if (valid && !future) create.mutate() }}>
     <Field label="BS year" htmlFor="run-year"><input id="run-year" className="text-input w-28" inputMode="numeric" value={year} onChange={event => { setYear(event.target.value); create.reset() }} /></Field>
     <Field label="BS month" htmlFor="run-month"><select id="run-month" className="text-input" value={month} onChange={event => { setMonth(event.target.value); create.reset() }}>{bsMonthNames.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}</select></Field>
-    <button className="primary-button" type="submit" disabled={!valid || create.isPending}>{create.isPending ? 'Calculating payroll…' : 'Create draft run'}</button>
-    {!valid && <p className="field-error" role="alert">Enter a 4-digit BS year.</p>}{create.isError && <PeopleError error={create.error} />}
+    <button className="primary-button" type="submit" disabled={!valid || future || create.isPending}>{create.isPending ? 'Calculating payroll…' : 'Create draft run'}</button>
+    {!valid && <p className="field-error" role="alert">Enter a 4-digit BS year.</p>}
+    {future && <p className="field-error" role="alert">Payroll can't be created for a future month. Choose {monthLabel(initialYear, initialMonth)} or earlier.</p>}{create.isError && <PeopleError error={create.error} />}
   </form>
 }

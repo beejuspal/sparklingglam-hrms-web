@@ -20,8 +20,8 @@ export function LeaveBalances({ balances, isLoading, error }: { balances?: Leave
     </dl>
     {balance.byType.length > 0 && <table className="mt-3 w-full text-left text-sm"><caption className="sr-only">Leave used by type</caption>
       <thead><tr><th scope="col">Leave type</th><th scope="col">Used</th><th scope="col">Pending</th></tr></thead>
-      <tbody>{balance.byType.map(item => <tr key={item.leaveTypeId ?? item.name}><th scope="row" className="font-medium">{item.name}</th><td>{leaveUnits(item.used)}</td><td>{leaveUnits(item.pending)}</td></tr>)}</tbody></table>}
-    <p className="mt-2 text-xs text-stone-600">One yearly pool shared by Casual, Sick and Bereavement leave, counted in working days. Requests beyond it are refused, except Bereavement leave, which goes to review with a warning.</p>
+      <tbody>{balance.byType.map(item => <tr key={item.leaveTypeId ?? item.name}><th scope="row" className="font-medium">{item.name}{!item.isPaid && <span className="font-normal text-stone-600"> (unpaid, not from the pool)</span>}</th><td>{leaveUnits(item.used)}</td><td>{leaveUnits(item.pending)}</td></tr>)}</tbody></table>}
+    <p className="mt-2 text-xs text-stone-600">One yearly pool shared by Casual, Sick and Bereavement leave, counted in working days. Requests beyond it are refused, except Bereavement leave, which goes to review with a warning. Unpaid leave does not use the pool; approved unpaid days are deducted from salary.</p>
   </section>
 }
 

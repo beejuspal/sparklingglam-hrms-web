@@ -45,12 +45,15 @@ function RunActions({ run, canManage, canApprove, isSubmitter }: { run: PayrollR
   const recalc = useMutation({ retry: false, mutationFn: () => recalculateRun(run.id, run.version), onSuccess: done })
   const move = useMutation({ retry: false, mutationFn: (action: RunTransition) => transitionRun(run.id, action, { version: run.version, remarks: remarks.trim() || null }), onSuccess: async detail => { setRemarks(''); await done(detail) } })
   const busy = recalc.isPending || move.isPending
+  const open = !run.monthEnded
   return <div className="mt-5 space-y-3">
     <div className="flex flex-wrap gap-3">
-      {run.status === 'Draft' && canManage && <><button className="secondary-button" type="button" disabled={busy} onClick={() => recalc.mutate()}>{recalc.isPending ? 'Recalculating…' : 'Recalculate'}</button><button className="primary-button" type="button" disabled={busy} onClick={() => move.mutate('submit')}>{move.isPending ? 'Submitting…' : 'Submit for approval'}</button></>}
-      {run.status === 'Submitted' && canApprove && !isSubmitter && <button className="primary-button" type="button" disabled={busy} onClick={() => move.mutate('approve')}>{move.isPending ? 'Approving…' : 'Approve payroll'}</button>}
+      {run.status === 'Draft' && canManage && <><button className="secondary-button" type="button" disabled={busy} onClick={() => recalc.mutate()}>{recalc.isPending ? 'Recalculating…' : 'Recalculate'}</button><button className="primary-button" type="button" disabled={busy || open} onClick={() => move.mutate('submit')}>{move.isPending ? 'Submitting…' : 'Submit for approval'}</button></>}
+      {run.status === 'Submitted' && canApprove && !isSubmitter && <button className="primary-button" type="button" disabled={busy || open} onClick={() => move.mutate('approve')}>{move.isPending ? 'Approving…' : 'Approve payroll'}</button>}
     </div>
-    {run.status === 'Submitted' && canApprove && isSubmitter && <p className="text-sm text-stone-600">You submitted this run, so another administrator must approve it.</p>}
+    {open && run.status !== 'Approved' && <p className="info-note">This month has not ended yet. Payroll can be submitted and approved from the day after <BsDate value={run.toDate} />; recalculate it then.</p>}
+    {run.status === 'Draft' && canApprove && <p className="text-sm text-stone-600">Approve appears once the run is submitted. An administrator who did not submit it approves it: if you submit it, another SuperAdmin or AdminHR must approve.</p>}
+    {run.status === 'Submitted' && canApprove && isSubmitter && <p className="text-sm text-stone-600">You submitted this run, so another administrator (SuperAdmin or AdminHR) must approve it.</p>}
     {run.status === 'Submitted' && canApprove && !isSubmitter && <div className="flex flex-wrap items-end gap-3"><Field label="Reason for sending back" htmlFor="run-remarks"><input id="run-remarks" className="text-input" maxLength={2000} value={remarks} onChange={event => setRemarks(event.target.value)} /></Field><button className="secondary-button" type="button" disabled={busy || !remarks.trim()} onClick={() => move.mutate('reject')}>Send back to draft</button></div>}
     {recalc.isError && <PeopleError error={recalc.error} />}{move.isError && <PeopleError error={move.error} />}
   </div>

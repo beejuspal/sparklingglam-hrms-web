@@ -11,7 +11,7 @@ React 19 + TypeScript + Vite + Tailwind. It talks only to the API at `/api/v1` (
 - **Everyone**: My account, Active sessions, Attendance, Work calendar, Leave (request leave and see the shared yearly pool), My payslips.
 - **Managers**: team leave and attendance-correction approvals.
 - **HR (AdminHR)**: Employees, Organization, Work schedules, leave pool size, Salaries, Payroll runs.
-- **Finance**: Salaries and Payroll runs (prepare and submit, cannot approve).
+- **Finance**: Salaries and Payroll runs (prepare and submit, cannot approve). Drafts only for the current or earlier BS months; submit and approve only after the month ends.
 - **SuperAdmin**: everything above, payroll approval, and **Users** (create administrator accounts, change roles, deactivate).
 
 ## Conventions
