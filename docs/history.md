@@ -16,3 +16,4 @@ Use stable React, strict TypeScript, Vite and Tailwind CSS. Feature directories 
 
 The retired agent skills (generic restatements of AGENTS.md) are kept under `docs/history/agent-skills/` for reference.
 - **7 Dec 2026 – shared leave pool**: the leave balance shows one yearly pool (yearly days, used, pending, remaining) with a used-by-type table; HR edits the single yearly allowance on the leave page instead of days per type.
+- **7 Dec 2026 – user management and cleanup**: Users page (`/app/users`, shown only with `users.manage`) to create administrator accounts, change roles and activate/deactivate accounts. The foundation status check now expects `version` instead of `phase`. Phase docs moved to `docs/history/`; current overview in `docs/how-it-works.md`.

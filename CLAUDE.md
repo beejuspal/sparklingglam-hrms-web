@@ -18,7 +18,7 @@ npm run test:e2e             # Playwright against mocked API (--mode testing)
 
 ## Layout
 - `src/app/` — providers (QueryClient, error boundary) and `router/AppRouter.tsx` (lazy routes, permission-aware nav).
-- `src/features/<feature>/` — each owns `api.ts` (fetchers, Zod schemas, query keys), pages, forms and co-located tests. Features: auth, people, attendance, attendance-corrections, scheduling (calendar, shifts, `BsDateField`), leave (types, balances, requests), payroll (salaries, runs, settings, payslips with print view), foundation.
+- `src/features/<feature>/` — each owns `api.ts` (fetchers, Zod schemas, query keys), pages, forms and co-located tests. Features: auth, people, attendance, attendance-corrections, scheduling (calendar, shifts, `BsDateField`), leave (types, balances, requests), payroll (salaries, runs, settings, payslips with print view), users (SuperAdmin account management), foundation.
 - `src/services/api-client.ts` — the only HTTP transport: credentialed fetch, in-memory CSRF token, cross-tab refresh via Web Locks.
 - `src/components/shared/`, `src/styles/` — shared UI and CSS.
 - `tests/` — MSW handlers, Vitest setup, Playwright specs.

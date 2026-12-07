@@ -13,7 +13,7 @@ export function FoundationPage() {
         </div>
       </header>
       <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-6 py-12 md:px-10 md:py-20">
-        <div className="mb-7 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800"><span className="h-px w-8 bg-emerald-800" />Phase 02 · Project foundation</div>
+        <div className="mb-7 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800"><span className="h-px w-8 bg-emerald-800" />Project foundation</div>
         <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-20">
           <section aria-labelledby="overview-title">
             <h1 id="overview-title" className="max-w-xl text-4xl font-semibold leading-tight tracking-tight md:text-5xl">Your HRMS foundation starts here.</h1>
@@ -25,19 +25,19 @@ export function FoundationPage() {
             <div className="mt-7 min-h-28" aria-live="polite" aria-atomic="true">
               {status.isPending && <p role="status" className="text-stone-600">Checking API connection…</p>}
               {status.isError && <div role="alert"><p className="font-medium text-red-800">Connection unavailable</p><p className="mt-2 text-sm leading-relaxed text-stone-600">{status.error.message}</p></div>}
-              {status.isSuccess && <><p className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-900"><Check size={16} aria-hidden="true" />API connected</p><p className="mt-3 text-sm text-stone-600">{status.data.name}</p><p className="mt-2 text-xs leading-relaxed text-stone-500">API connectivity is separate from SQL Server readiness. Verify the database using the backend setup guide.</p></>}
+              {status.isSuccess && <><p className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-900"><Check size={16} aria-hidden="true" />API connected</p><p className="mt-3 text-sm text-stone-600">{status.data.name} · version {status.data.version}</p><p className="mt-2 text-xs leading-relaxed text-stone-500">API connectivity is separate from SQL Server readiness. Verify the database using the backend setup guide.</p></>}
             </div>
             <button className="secondary-button mt-5" type="button" disabled={status.isFetching} onClick={() => { void status.refetch() }}><RefreshCw size={15} aria-hidden="true" />{status.isFetching ? 'Checking…' : 'Check again'}</button>
           </section>
         </div>
         <section aria-labelledby="foundation-title" className="mt-16 border-t border-stone-200 pt-8 md:mt-24">
-          <div className="flex items-center gap-3"><Layers3 size={20} className="text-stone-500" aria-hidden="true" /><h2 id="foundation-title" className="text-lg font-semibold">Built to grow, one phase at a time</h2></div>
+          <div className="flex items-center gap-3"><Layers3 size={20} className="text-stone-500" aria-hidden="true" /><h2 id="foundation-title" className="text-lg font-semibold">Built to grow</h2></div>
           <div className="mt-6 grid gap-4 md:grid-cols-3">
             {[['01', 'Independent applications', 'Frontend, API and worker have separate deployment boundaries.'], ['02', 'Feature-based structure', 'Clear ownership for each workflow, contract and test.'], ['03', 'Verification before features', 'Builds and automated checks establish the starting point.']].map(([number, title, description]) => <article key={number} className="rounded-xl border border-stone-200 p-5"><p className="text-xs font-semibold text-emerald-800">{number}</p><h3 className="mt-4 font-semibold">{title}</h3><p className="mt-2 text-sm leading-relaxed text-stone-600">{description}</p></article>)}
           </div>
         </section>
       </main>
-      <footer className="mx-auto flex max-w-6xl flex-wrap justify-between gap-3 border-t border-stone-200 px-6 py-6 text-xs text-stone-500 md:px-10"><p>SparklingGlam HRMS · Phase 2 foundation</p><p className="inline-flex items-center gap-1">Ready for project verification <ArrowUpRight size={13} aria-hidden="true" /></p></footer>
+      <footer className="mx-auto flex max-w-6xl flex-wrap justify-between gap-3 border-t border-stone-200 px-6 py-6 text-xs text-stone-500 md:px-10"><p>SparklingGlam HRMS</p><p className="inline-flex items-center gap-1">Ready for project verification <ArrowUpRight size={13} aria-hidden="true" /></p></footer>
     </div>
   )
 }

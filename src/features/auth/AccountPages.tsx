@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { PageHeader } from '../../components/shared/WorkspaceUI'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpRight, Banknote, Building2, CalendarCheck, CalendarDays, ChevronRight, Clock3, ClipboardCheck, FileText, LayoutDashboard, LogOut, Menu, Monitor, ReceiptText, ShieldCheck, Sparkles, Users, X } from 'lucide-react'
+import { ArrowUpRight, Banknote, Building2, CalendarCheck, CalendarDays, ChevronRight, Clock3, ClipboardCheck, FileText, LayoutDashboard, LogOut, Menu, Monitor, ReceiptText, ShieldCheck, Sparkles, UserCog, Users, X } from 'lucide-react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { authenticationChanged } from '../../services/api-client'
 import { authError, getSessions, logout, revokeSession, useCurrentUser } from './api'
@@ -29,7 +29,8 @@ export function ProtectedLayout() {
   const canManageSalary = user.data.permissions.includes('salary.manage')
   const canRunPayroll = canManageSalary || user.data.permissions.includes('payroll.approve')
   const canReadPayslips = !!user.data.employeeId && user.data.permissions.includes('salary.read.own')
-  const section = location.pathname.startsWith('/app/salary') ? 'Salaries' : location.pathname.startsWith('/app/payroll') ? 'Payroll' : location.pathname.startsWith('/app/payslips') ? 'Payslips' : location.pathname.startsWith('/app/leave') ? 'Leave' : location.pathname.startsWith('/app/scheduling') ? 'Work schedules' : location.pathname.startsWith('/app/calendar') ? 'Work calendar' : location.pathname.startsWith('/app/attendance-corrections') ? 'Attendance corrections' : location.pathname.startsWith('/app/attendance') ? 'Attendance' : location.pathname.startsWith('/app/employees') ? 'Employees' : location.pathname === '/app/organization' ? 'Organization' : location.pathname === '/sessions' ? 'Active sessions' : location.pathname === '/app/access' ? 'Access overview' : 'My account'
+  const canManageUsers = user.data.permissions.includes('users.manage')
+  const section = location.pathname.startsWith('/app/users') ? 'Users' : location.pathname.startsWith('/app/salary') ? 'Salaries' : location.pathname.startsWith('/app/payroll') ? 'Payroll' : location.pathname.startsWith('/app/payslips') ? 'Payslips' : location.pathname.startsWith('/app/leave') ? 'Leave' : location.pathname.startsWith('/app/scheduling') ? 'Work schedules' : location.pathname.startsWith('/app/calendar') ? 'Work calendar' : location.pathname.startsWith('/app/attendance-corrections') ? 'Attendance corrections' : location.pathname.startsWith('/app/attendance') ? 'Attendance' : location.pathname.startsWith('/app/employees') ? 'Employees' : location.pathname === '/app/organization' ? 'Organization' : location.pathname === '/sessions' ? 'Active sessions' : location.pathname === '/app/access' ? 'Access overview' : 'My account'
   const initials = user.data.displayName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('')
   return <div className="workspace-shell">
     <UserActivity />
@@ -53,6 +54,7 @@ export function ProtectedLayout() {
         {canReadOrganization && <NavLink className="workspace-nav-link" to="/app/organization"><Building2 size={18} aria-hidden="true" />Organization</NavLink>}
         <p className="nav-group-label mt-7">Account & security</p>
         <NavLink className="workspace-nav-link" to="/sessions"><Monitor size={18} aria-hidden="true" />Active sessions</NavLink>
+        {canManageUsers && <NavLink className="workspace-nav-link" to="/app/users"><UserCog size={18} aria-hidden="true" />Users</NavLink>}
         {canReviewAccess && <NavLink className="workspace-nav-link" to="/app/access"><ShieldCheck size={18} aria-hidden="true" />Access overview</NavLink>}
       </nav>
       <div className="sidebar-footnote"><ShieldCheck size={18} aria-hidden="true" /><p>Your workspace.<br /><strong>Securely connected.</strong></p></div>

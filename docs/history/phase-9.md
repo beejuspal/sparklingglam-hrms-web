@@ -6,4 +6,4 @@ Employees view their own requests and may cancel pending requests. Managers revi
 
 Approved leave appears alongside attendance and the calendar. HR can inspect email delivery states and retry failed notifications after correcting the underlying SMTP issue. There are no leave policy, eligibility, balance, ledger, accrual, year-processing or period-lock screens.
 
-See [implementation](../../docs/phase-9/implementation-notes.md) and the Phase 9 verification/manual checklist. Sign in again after the permission migration. Keep API/worker running. Stop at the Phase 9 verification boundary.
+See [implementation](../../../docs/history/phase-9/implementation-notes.md) and the Phase 9 verification/manual checklist. Sign in again after the permission migration. Keep API/worker running. Stop at the Phase 9 verification boundary.

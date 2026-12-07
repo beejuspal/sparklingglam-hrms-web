@@ -17,7 +17,7 @@ describe('Foundation API connectivity', () => {
     renderPage()
     expect(screen.getByRole('status')).toHaveTextContent('Checking API connection')
     expect(await screen.findByText('API connected')).toBeInTheDocument()
-    expect(screen.getByText('SparklingGlam HRMS API')).toBeInTheDocument()
+    expect(screen.getByText('SparklingGlam HRMS API · version 1.0.0')).toBeInTheDocument()
     expect(screen.getByText(/connectivity is separate from SQL Server readiness/)).toBeInTheDocument()
   })
 
@@ -32,7 +32,7 @@ describe('Foundation API connectivity', () => {
   })
 
   it('rejects an incompatible API contract instead of claiming connectivity', async () => {
-    server.use(http.get('*/api/v1/system/status', () => HttpResponse.json({ name: 'API', phase: 99 })))
+    server.use(http.get('*/api/v1/system/status', () => HttpResponse.json({ name: 'API', version: 'nine' })))
     renderPage()
     expect(await screen.findByRole('alert')).toHaveTextContent('unexpected response')
     expect(screen.queryByText('API connected')).not.toBeInTheDocument()

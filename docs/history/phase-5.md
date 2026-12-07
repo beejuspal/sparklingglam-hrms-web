@@ -6,4 +6,4 @@ Open **Work calendar** for the current BS month. Authorized reviewers can choose
 
 The existing attendance page displays an assigned shift when configured and retains office hours for unassigned employees. Early-checkout reason/approval, no repeat same-date check-in and removed break actions are preserved. Existing non-scheduling forms retain their AD fields.
 
-See [implementation](../../docs/phase-5/implementation-notes.md) and [verification/manual checklist](../../docs/phase-5/verification.md). Sign in again after the permission migration. Keep the API and OTP worker running. Phase 7 and later phases remain behind manual verification gates.
+See [implementation](../../../docs/history/phase-5/implementation-notes.md) and [verification/manual checklist](../../../docs/history/phase-5/verification.md). Sign in again after the permission migration. Keep the API and OTP worker running. Phase 7 and later phases remain behind manual verification gates.

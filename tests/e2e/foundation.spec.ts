@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('foundation displays a mocked API contract and supports keyboard navigation', async ({ page }, testInfo) => {
   await page.route('**/api/v1/system/status', route => route.fulfill({
-    json: { name: 'SparklingGlam HRMS API', phase: 9, authentication: 'email-otp' },
+    json: { name: 'SparklingGlam HRMS API', version: '1.0.0', authentication: 'email-otp' },
   }))
   await page.goto('/foundation')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('foundation')

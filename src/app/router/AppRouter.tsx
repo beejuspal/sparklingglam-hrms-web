@@ -23,6 +23,7 @@ const PayrollRunsPage = lazy(() => import('../../features/payroll/PayrollRunsPag
 const PayrollRunPage = lazy(() => import('../../features/payroll/PayrollRunPage').then(module => ({ default: module.PayrollRunPage })))
 const PayslipsPage = lazy(() => import('../../features/payroll/PayslipsPage').then(module => ({ default: module.PayslipsPage })))
 const PayslipPage = lazy(() => import('../../features/payroll/PayslipsPage').then(module => ({ default: module.PayslipPage })))
+const UsersPage = lazy(() => import('../../features/users/UsersPage').then(module => ({ default: module.UsersPage })))
 
 export function AppRouter() {
   return (
@@ -44,6 +45,7 @@ export function AppRouter() {
           <Route path="/app/leave" element={<Suspense fallback={<p role="status">Loading leave workspace…</p>}><LeavePage /></Suspense>} />
           <Route path="/app/leave/new" element={<Suspense fallback={<p role="status">Loading leave form…</p>}><NewLeaveRequestPage /></Suspense>} />
           <Route path="/app/leave/requests/:id" element={<Suspense fallback={<p role="status">Loading leave request…</p>}><LeaveRequestPage /></Suspense>} />
+          <Route path="/app/users" element={<Suspense fallback={<p role="status">Loading users…</p>}><UsersPage /></Suspense>} />
           <Route path="/app/salary" element={<Suspense fallback={<p role="status">Loading salaries…</p>}><SalaryPage /></Suspense>} />
           <Route path="/app/payroll" element={<Suspense fallback={<p role="status">Loading payroll…</p>}><PayrollRunsPage /></Suspense>} />
           <Route path="/app/payroll/runs/:id" element={<Suspense fallback={<p role="status">Loading payroll run…</p>}><PayrollRunPage /></Suspense>} />
