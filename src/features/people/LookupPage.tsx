@@ -1,0 +1,33 @@
+import { EmptyState, PageHeader, StatusBadge } from '../../components/shared/WorkspaceUI'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
+import { useCurrentUser } from '../auth/api'
+import { getLookups, lookupKey, lookupKinds, peopleKey, saveLookup, type Lookup, type LookupKind } from './api'
+import { Field, NoAccess, PeopleError } from './shared'
+
+const schema = z.object({ code: z.string().trim().min(1, 'Enter a code.').max(40), name: z.string().trim().min(1, 'Enter a name.').max(150), isActive: z.boolean(), parentDepartmentId: z.string(), address: z.string().trim().max(500) })
+type FormValues = z.infer<typeof schema>
+const labels: Record<LookupKind, string> = { departments: 'Departments', designations: 'Designations', locations: 'Work locations' }
+
+export function LookupPage() {
+  const { data: user } = useCurrentUser()
+  const [kind, setKind] = useState<LookupKind>('departments')
+  const [editing, setEditing] = useState<Lookup | 'new' | null>(null)
+  if (!user?.permissions.some(value => ['employees.read', 'employees.read.own', 'employees.read.team', 'employees.create', 'employees.update'].includes(value))) return <NoAccess />
+  return <><PageHeader eyebrow="Organization setup" title="Organization" description="Keep your departments, designations and work locations organized. Deactivate records you no longer use to keep their history." /><div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Organization records">{lookupKinds.map(value => <button type="button" className={kind === value ? 'primary-button' : 'secondary-button'} aria-pressed={kind === value} key={value} onClick={() => { setKind(value); setEditing(null) }}>{labels[value]}</button>)}</div><LookupList key={kind} kind={kind} canEdit={user.permissions.includes('employees.update')} editing={editing} onEdit={setEditing} /></>
+}
+
+function LookupList({ kind, canEdit, editing, onEdit }: { kind: LookupKind; canEdit: boolean; editing: Lookup | 'new' | null; onEdit: (value: Lookup | 'new' | null) => void }) {
+  const query = useQuery({ queryKey: lookupKey(kind), queryFn: ({ signal }) => getLookups(kind, signal) })
+  return <section className="mt-7" aria-label={labels[kind]}><div className="flex items-center justify-between gap-4"><h2 className="text-xl font-semibold">{labels[kind]}</h2>{canEdit && <button type="button" className="primary-button" onClick={() => onEdit('new')}>Add record</button>}</div>{query.isPending && <p className="mt-5" role="status">Loading organization records…</p>}{query.isError && <><PeopleError error={query.error} /><button type="button" className="secondary-button mt-3" onClick={() => { void query.refetch() }}>Try again</button></>}{editing && <LookupForm key={editing === 'new' ? 'new' : editing.id} kind={kind} item={editing === 'new' ? undefined : editing} items={query.data ?? []} onClose={() => onEdit(null)} />}{query.data?.length === 0 && <EmptyState>No records yet. Add the first record to get started.</EmptyState>}<ul className="mt-5 space-y-3">{query.data?.map(item => <li key={item.id} className="auth-panel flex flex-wrap items-center justify-between gap-3 !p-5"><div><p className="font-semibold">{item.name}</p><p className="mt-1 text-sm text-stone-600">{item.code} · <StatusBadge value={item.isActive ? 'Active' : 'Inactive'} />{item.parentDepartmentId ? ` · Parent: ${query.data.find(parent => parent.id === item.parentDepartmentId)?.name ?? item.parentDepartmentId}` : ''}</p>{item.address && <p className="mt-2 text-sm">{item.address}</p>}</div>{canEdit && <button className="secondary-button" type="button" aria-label={`Edit ${item.name}`} onClick={() => onEdit(item)}>Edit</button>}</li>)}</ul></section>
+}
+
+function LookupForm({ kind, item, items, onClose }: { kind: LookupKind; item?: Lookup; items: Lookup[]; onClose: () => void }) {
+  const client = useQueryClient()
+  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { code: item?.code ?? '', name: item?.name ?? '', isActive: item?.isActive ?? true, parentDepartmentId: item?.parentDepartmentId ?? '', address: item?.address ?? '' } })
+  const save = useMutation({ mutationFn: (values: FormValues) => saveLookup(kind, { ...values, parentDepartmentId: kind === 'departments' ? values.parentDepartmentId || null : null, address: kind === 'locations' ? values.address || null : null, version: item?.version }, item?.id), onSuccess: async () => { await client.invalidateQueries({ queryKey: peopleKey }); onClose() } })
+  return <form className="auth-panel mt-5 space-y-5" noValidate onSubmit={handleSubmit(values => save.mutate(values))}><h3 className="text-lg font-semibold">{item ? `Edit ${item.name}` : 'New organization record'}</h3><div className="grid gap-5 sm:grid-cols-2"><Field label="Code" htmlFor="lookup-code" error={errors.code?.message}><input aria-invalid={!!errors.code} aria-describedby={errors.code ? 'lookup-code-error' : undefined} className="text-input" id="lookup-code" maxLength={40} {...register('code')} /></Field><Field label="Name" htmlFor="lookup-name" error={errors.name?.message}><input aria-invalid={!!errors.name} aria-describedby={errors.name ? 'lookup-name-error' : undefined} className="text-input" id="lookup-name" maxLength={150} {...register('name')} /></Field>{kind === 'departments' && <Field label="Parent department" htmlFor="lookup-parent"><select className="text-input" id="lookup-parent" {...register('parentDepartmentId')}><option value="">No parent</option>{items.filter(parent => parent.id !== item?.id && parent.isActive).map(parent => <option key={parent.id} value={parent.id}>{parent.name}</option>)}</select></Field>}{kind === 'locations' && <Field label="Address (optional)" htmlFor="lookup-address" error={errors.address?.message}><input aria-invalid={!!errors.address} aria-describedby={errors.address ? 'lookup-address-error' : undefined} className="text-input" id="lookup-address" maxLength={500} {...register('address')} /></Field>}</div><label className="flex items-center gap-3"><input type="checkbox" {...register('isActive')} />Active</label>{save.isError && <PeopleError error={save.error} />}<div className="flex flex-wrap gap-3"><button className="primary-button" disabled={save.isPending} type="submit">{save.isPending ? 'Saving…' : 'Save record'}</button><button className="secondary-button" type="button" onClick={onClose}>Cancel</button></div>{save.isError && <p className="text-sm text-stone-600">For a stale record, cancel and reload before editing again.</p>}</form>
+}
