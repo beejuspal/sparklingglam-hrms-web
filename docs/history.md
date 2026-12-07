@@ -1,0 +1,17 @@
+# History
+
+Past scope decisions, moved out of `AGENTS.md` on 7 December 2026. Current rules live in `AGENTS.md` and `CLAUDE.md`; this file is history only.
+
+## Timeline
+
+- **Phases 1–4**: OTP sign-in, sessions, people/organization, employee photos.
+- **Phase 6/8**: attendance with office hours (09:00–17:00), early checkout with mandatory reason and approval, corrections. Break actions removed.
+- **28 Nov 2026 – Phase 5 reauthorized**: shifts, workweeks, holidays, BS date entry and display, year periods.
+- **28 Nov 2026 – Phase 9 leave accounting**, then **29 Nov 2026** replaced by a simple request/approve/reject flow without balances.
+- **7 Dec 2026 – payroll** (branch `feature/payroll-and-simplify`): leave types and yearly balances on the leave pages, HR edit of yearly days, Salaries page, Payroll runs (settings, draft, festival allowance, submit/approve/reject), My payslips with a print-friendly payslip.
+
+## Original AGENTS.md (to 29 November 2026), condensed
+
+Use stable React, strict TypeScript, Vite and Tailwind CSS. Feature directories own API calls, query keys, models, schemas and UI. TanStack Query owns server state; React Router owns routing. Use React Hook Form/Zod, TanStack Table and Lucide when a feature needs them. Show server-derived state, retain request keys for uncertain retries, never show optimistic approval success. No tokens in localStorage/sessionStorage. Shared transport uses credentialed requests, memory-only CSRF and browser-wide refresh coordination. `npm run dev` reads the HTTPS certificate settings from the sibling API's User Secrets; never log them.
+
+The retired agent skills (generic restatements of AGENTS.md) are kept under `docs/history/agent-skills/` for reference.
