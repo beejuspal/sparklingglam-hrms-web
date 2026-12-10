@@ -50,6 +50,20 @@ describe('attendance correction workflow', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Submit correction request' }))
     await waitFor(() => expect(submitted).toEqual({ workingDate: '2026-11-24', sessionId: 'work-1', type: 'EarlyCheckOut', requestedInUtc: null, requestedOutUtc: null, reason: 'Medical appointment.' }))
   })
+  it('asks no time for a missed check-out because approval records the day end time', async () => {
+    let submitted: Record<string, unknown> | undefined
+    server.use(
+      http.get('*/api/v1/attendance/me', () => HttpResponse.json({ items: [{ id: 'record-1', employeeId: owner.employeeId, workingDate: '2026-11-24', timeZoneId: 'Asia/Kathmandu', classification: 'Unclassified', completeness: 'MissedCheckOut', workedSeconds: 0, breakSeconds: 0, version: 'AAAAAAAAAAE=', sessions: [{ id: 'work-1', checkInAtUtc: '2026-11-24T03:15:00Z', checkOutAtUtc: null, missedCheckOutAtUtc: '2026-11-24T11:20:00Z', source: 'SelfService', version: 'AAAAAAAAAAE=', breaks: [] }] }], total: 1, page: 1, pageSize: 20 })),
+      http.post('*/api/v1/attendance-corrections', async ({ request }) => { submitted = await request.json() as Record<string, unknown>; return HttpResponse.json({ ...correction, ...submitted, requestedInUtc: '2026-11-24T03:15:00Z', requestedOutUtc: '2026-11-24T11:15:00Z' }) }),
+    )
+    page('/app/attendance-corrections/new?type=MissingCheckOut&workingDate=2026-11-24&sessionId=work-1')
+    await screen.findByText(/your check-out is recorded at that working day's end time/)
+    expect(screen.queryByLabelText('Requested check-out (UTC, optional if left open)')).not.toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: /missed check-out/ })).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Reason and supporting explanation'), 'I forgot to check out.')
+    await userEvent.click(screen.getByRole('button', { name: 'Submit correction request' }))
+    await waitFor(() => expect(submitted).toEqual({ workingDate: '2026-11-24', sessionId: 'work-1', type: 'MissingCheckOut', requestedInUtc: null, requestedOutUtc: null, reason: 'I forgot to check out.' }))
+  })
   it('waits for the server policy and uses its configured limits and explicit UTC payload', async () => {
     let resolvePolicy!: () => void
     const policyReady = new Promise<void>(resolve => { resolvePolicy = resolve })

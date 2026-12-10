@@ -155,4 +155,19 @@ describe('basic attendance', () => {
     expect(screen.getByText(/Clocking requires a linked employee profile/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument()
   })
+  it('shows a missed check-out as absent and links to a missing check-out correction', async () => {
+    const missed = { ...record, completeness: 'MissedCheckOut', workedSeconds: 0, sessions: [{ ...record.sessions[0], checkOutAtUtc: null, missedCheckOutAtUtc: '2026-11-26T11:20:00Z' }] }
+    server.use(
+      http.get('*/api/v1/attendance/current', () => HttpResponse.json({ record: missed, openSessionId: null, canCheckIn: false, canCheckOut: false, officeStartTime: '09:00', officeEndTime: '17:00', checkOutDeadlineTime: '17:05' })),
+      http.get('*/api/v1/attendance/me', () => HttpResponse.json({ items: [missed], total: 1, page: 1, pageSize: 20, from: '2026-11-20', to: '2026-11-26' })),
+    )
+    page()
+    expect(await screen.findByText('You did not check out in time, so this day is marked absent.')).toBeInTheDocument()
+    expect(screen.getByText(/Check out by 17:05/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '2026-11-26 · Absent (missed check-out)' })).toBeInTheDocument()
+    const links = screen.getAllByRole('link', { name: 'Request missing check-out correction' })
+    expect(links[0]).toHaveAttribute('href', '/app/attendance-corrections/new?type=MissingCheckOut&workingDate=2026-11-26&sessionId=work-1')
+    expect(screen.getByRole('button', { name: 'Check in' })).toBeDisabled()
+    expect(screen.queryByText('Attendance is complete for today. Another check-in is not allowed.')).not.toBeInTheDocument()
+  })
 })
