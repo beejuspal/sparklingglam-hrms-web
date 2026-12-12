@@ -12,7 +12,7 @@ import { LeaveBalances } from './LeaveBalances'
 export function NewLeaveRequestPage() {
   const { data: user } = useCurrentUser()
   if (!user?.employeeId || !user.permissions.includes('leave.request.create')) return <NoAccess />
-  return <><PageHeader eyebrow="Time away" title="Request leave" description="Choose the dates and explain your request. Your manager or HR will review it." back={{ to: '/app/leave', label: 'Back to leave' }} /><LeaveForm /></>
+  return <><PageHeader eyebrow="Time away" title="Request leave" description="Choose the dates and explain your request. An administrator will review it." back={{ to: '/app/leave', label: 'Back to leave' }} /><LeaveForm /></>
 }
 
 function LeaveForm() {

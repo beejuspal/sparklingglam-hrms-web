@@ -1,14 +1,14 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
-import { FoundationPage } from '../../features/foundation/FoundationPage'
 import { LoginPage } from '../../features/auth/LoginPage'
-import { AccessPage, AccountPage, ProtectedLayout, SessionsPage } from '../../features/auth/AccountPages'
+import { AccountPage, ProtectedLayout, SessionsPage } from '../../features/auth/AccountPages'
 
 const EmployeesPage = lazy(() => import('../../features/people/EmployeesPage').then(module => ({ default: module.EmployeesPage })))
 const LookupPage = lazy(() => import('../../features/people/LookupPage').then(module => ({ default: module.LookupPage })))
 const NewEmployeePage = lazy(() => import('../../features/people/EmployeeForm').then(module => ({ default: module.NewEmployeePage })))
 const EmployeeDetailPage = lazy(() => import('../../features/people/EmployeeDetailPage').then(module => ({ default: module.EmployeeDetailPage })))
 const AttendancePage = lazy(() => import('../../features/attendance/AttendancePage').then(module => ({ default: module.AttendancePage })))
+const MonthlySummaryPage = lazy(() => import('../../features/attendance/MonthlySummaryPage').then(module => ({ default: module.MonthlySummaryPage })))
 const CorrectionsPage = lazy(() => import('../../features/attendance-corrections/CorrectionsPage').then(module => ({ default: module.CorrectionsPage })))
 const NewCorrectionPage = lazy(() => import('../../features/attendance-corrections/CorrectionForm').then(module => ({ default: module.NewCorrectionPage })))
 const CorrectionDetailPage = lazy(() => import('../../features/attendance-corrections/CorrectionDetailPage').then(module => ({ default: module.CorrectionDetailPage })))
@@ -31,10 +31,8 @@ export function AppRouter() {
       <Routes>
         <Route path="/" element={<Navigate to="/app" replace />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/foundation" element={<FoundationPage />} />
         <Route element={<ProtectedLayout />}>
           <Route path="/app" element={<AccountPage />} />
-          <Route path="/app/access" element={<AccessPage />} />
           <Route path="/sessions" element={<SessionsPage />} />
           <Route path="/app/employees" element={<Suspense fallback={<p role="status">Loading employees…</p>}><EmployeesPage /></Suspense>} />
           <Route path="/app/employees/new" element={<Suspense fallback={<p role="status">Loading employee form…</p>}><NewEmployeePage /></Suspense>} />
@@ -54,6 +52,7 @@ export function AppRouter() {
           <Route path="/app/organization" element={<Suspense fallback={<p role="status">Loading organization records…</p>}><LookupPage /></Suspense>} />
           <Route path="/app/attendance" element={<Suspense fallback={<p role="status">Loading attendance…</p>}><AttendancePage /></Suspense>} />
           <Route path="/app/attendance/employees/:employeeId" element={<Suspense fallback={<p role="status">Loading employee attendance…</p>}><AttendancePage /></Suspense>} />
+          <Route path="/app/monthly-summary" element={<Suspense fallback={<p role="status">Loading monthly summary…</p>}><MonthlySummaryPage /></Suspense>} />
           <Route path="/app/attendance-corrections" element={<Suspense fallback={<p role="status">Loading corrections…</p>}><CorrectionsPage /></Suspense>} />
           <Route path="/app/attendance-corrections/new" element={<Suspense fallback={<p role="status">Loading correction form…</p>}><NewCorrectionPage /></Suspense>} />
           <Route path="/app/attendance-corrections/:id" element={<Suspense fallback={<p role="status">Loading request comparison…</p>}><CorrectionDetailPage /></Suspense>} />

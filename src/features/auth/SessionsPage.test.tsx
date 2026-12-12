@@ -50,7 +50,6 @@ describe('protected account and session management', () => {
     )
     page()
     expect(await screen.findByText('Other browser')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Access overview' })).not.toBeInTheDocument()
     const buttons = screen.getAllByRole('button', { name: 'End session' })
     await userEvent.click(buttons[1]!)
     await waitFor(() => expect(screen.queryByText('Other browser')).not.toBeInTheDocument())

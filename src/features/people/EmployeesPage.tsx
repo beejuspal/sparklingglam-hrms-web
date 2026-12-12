@@ -10,7 +10,7 @@ import { Field, NoAccess, PeopleError } from './shared'
 const features = tableFeatures({})
 const columns: ColumnDef<typeof features, Employee>[] = [
   { id: 'name', header: 'Employee', cell: info => <Link className="font-semibold underline underline-offset-4" to={`/app/employees/${info.row.original.id}`}>{info.row.original.firstName} {info.row.original.lastName}</Link> },
-  { accessorKey: 'employeeCode', header: 'Code' }, { accessorKey: 'workEmail', header: 'Work email' }, { accessorKey: 'status', header: 'Status', cell: info => <StatusBadge value={info.row.original.status} /> }, { accessorKey: 'joiningDate', header: 'Joined' },
+  { accessorKey: 'employeeCode', header: 'Code' }, { accessorKey: 'workEmail', header: 'Work email' }, { accessorKey: 'status', header: 'Status', cell: info => <span className="flex flex-wrap gap-2"><StatusBadge value={info.row.original.status} />{info.row.original.signInDeactivated && <StatusBadge value="Inactive">Sign-in deactivated</StatusBadge>}</span> }, { accessorKey: 'joiningDate', header: 'Joined' },
 ]
 
 export function EmployeesPage() {

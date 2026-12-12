@@ -2,13 +2,12 @@ import { PageHeader, StatusBadge } from "../../components/shared/WorkspaceUI";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { Link, useParams } from "react-router";
 import { z } from "zod";
 import { useCurrentUser } from "../auth/api";
 import {
   endAssignment,
-  getApprovers,
   getAssignments,
   getEmployee,
   getEmployees,
@@ -23,7 +22,7 @@ import { EmployeeForm } from "./EmployeeForm";
 import { EmployeePhoto } from "./EmployeePhoto";
 import { Field, PeopleError } from "./shared";
 
-type Kind = "employment" | "manager" | "approver";
+type Kind = "employment" | "manager";
 function formatInterval(from: string, to: string | null) {
   return `${from} → ${to ? `${to} (exclusive)` : "ongoing"}`;
 }
@@ -69,6 +68,7 @@ export function EmployeeDetailPage() {
         actions={
           <>
             <StatusBadge value={employee.status} />
+            {employee.signInDeactivated && <StatusBadge value="Inactive">Sign-in deactivated</StatusBadge>}
             <button
               type="button"
               className="secondary-button"
@@ -207,7 +207,7 @@ function EmploymentAssignments({
       )}
       {canEdit && (
         <div className="mt-5 flex flex-wrap gap-3">
-          {(["employment", "manager", "approver"] as const).map((kind) => (
+          {(["employment", "manager"] as const).map((kind) => (
             <button
               type="button"
               className="secondary-button"
@@ -219,11 +219,7 @@ function EmploymentAssignments({
               }}
             >
               Add{" "}
-              {kind === "employment"
-                ? "employment record"
-                : kind === "manager"
-                  ? "reporting manager"
-                  : "approver"}
+              {kind === "employment" ? "employment record" : "reporting manager"}
             </button>
           ))}
         </div>
@@ -298,25 +294,6 @@ function EmploymentAssignments({
                 : undefined
             }
           />
-          <History
-            title="Approvers"
-            items={assignments.data.approvers}
-            render={(item) =>
-              `${item.requestKind === "Leave" ? "Leave" : "Attendance correction"} · Approver account reference: ${item.approverUserId}`
-            }
-            onEnd={
-              canEdit
-                ? (item) => {
-                    setAdding(null);
-                    setEnding({
-                      kind: "approver",
-                      id: item.id,
-                      from: item.effectiveFrom,
-                    });
-                  }
-                : undefined
-            }
-          />
         </div>
       )}
     </section>
@@ -383,8 +360,6 @@ const assignmentSchema = z
     workLocationId: z.string(),
     employmentType: z.string().trim().max(40),
     managerEmployeeId: z.string(),
-    approverUserId: z.string(),
-    requestKind: z.enum(["Leave", "AttendanceCorrection"]),
   })
   .refine(
     (value) => !value.effectiveTo || value.effectiveTo > value.effectiveFrom,
@@ -416,7 +391,6 @@ function AssignmentForm({
   const {
     register,
     handleSubmit,
-    control,
     setError,
     formState: { errors },
   } = useForm<AssignmentValues>({
@@ -429,11 +403,8 @@ function AssignmentForm({
       workLocationId: "",
       employmentType: "",
       managerEmployeeId: "",
-      approverUserId: "",
-      requestKind: "Leave",
     },
   });
-  const requestKind = useWatch({ control, name: "requestKind" });
   const candidates = useQuery({
     queryKey: [...peopleKey, "manager-candidates", search],
     queryFn: ({ signal }) =>
@@ -449,11 +420,6 @@ function AssignmentForm({
         signal,
       ),
     enabled: kind === "manager",
-  });
-  const approvers = useQuery({
-    queryKey: [...peopleKey, "approver-candidates", requestKind, search],
-    queryFn: ({ signal }) => getApprovers(search, requestKind, signal),
-    enabled: kind === "approver",
   });
   const mutation = useMutation({
     mutationFn: (values: AssignmentValues) => {
@@ -471,13 +437,7 @@ function AssignmentForm({
               workLocationId: values.workLocationId,
               employmentType: values.employmentType,
             }
-          : kind === "manager"
-            ? { ...common, managerEmployeeId: values.managerEmployeeId }
-            : {
-                ...common,
-                approverUserId: values.approverUserId,
-                requestKind: values.requestKind,
-              };
+          : { ...common, managerEmployeeId: values.managerEmployeeId };
       return saveAssignment(employee.id, kind, body);
     },
     onSuccess: async () => {
@@ -494,9 +454,7 @@ function AssignmentForm({
             "workLocationId",
             "employmentType",
           ] as const)
-        : kind === "manager"
-          ? (["managerEmployeeId"] as const)
-          : (["approverUserId"] as const);
+        : (["managerEmployeeId"] as const);
     let valid = true;
     for (const field of required)
       if (!values[field]) {
@@ -559,20 +517,6 @@ function AssignmentForm({
             </Field>
           </>
         )}
-        {kind === "approver" && (
-          <Field label="Request type" htmlFor="request-kind">
-            <select
-              className="text-input"
-              id="request-kind"
-              {...register("requestKind")}
-            >
-              <option value="Leave">Leave</option>
-              <option value="AttendanceCorrection">
-                Attendance correction
-              </option>
-            </select>
-          </Field>
-        )}
         {kind !== "employment" && (
           <Field label="Search eligible people" htmlFor="candidate-search">
             <input
@@ -605,32 +549,6 @@ function AssignmentForm({
                 .map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.firstName} {item.lastName} ({item.employeeCode})
-                  </option>
-                ))}
-            </select>
-          </Field>
-        )}
-        {kind === "approver" && (
-          <Field
-            label="Approver"
-            htmlFor="approver-choice"
-            error={errors.approverUserId?.message}
-          >
-            <select
-              aria-invalid={!!errors.approverUserId}
-              aria-describedby={
-                errors.approverUserId ? "approver-choice-error" : undefined
-              }
-              className="text-input"
-              id="approver-choice"
-              {...register("approverUserId")}
-            >
-              <option value="">Select an approver…</option>
-              {approvers.data
-                ?.filter((item) => item.id !== employee.userId)
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.displayName} ({item.email})
                   </option>
                 ))}
             </select>
@@ -671,15 +589,11 @@ function AssignmentForm({
       </div>
       {kind !== "employment" && (
         <p className="text-sm text-stone-600">
-          Search by name or email to narrow the available candidates. Approvers
-          must already have permission to approve this request type.
+          Search by name or email to narrow the available candidates.
         </p>
       )}
       {candidates.isError && kind === "manager" && (
         <PeopleError error={candidates.error} />
-      )}
-      {approvers.isError && kind === "approver" && (
-        <PeopleError error={approvers.error} />
       )}
       {mutation.isError && <PeopleError error={mutation.error} />}
       <div className="flex flex-wrap gap-3">

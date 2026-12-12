@@ -12,7 +12,7 @@ import { NewCorrectionPage } from './CorrectionForm'
 import type { Correction } from './api'
 
 const owner: CurrentUser = { id: 'employee-user', employeeId: 'employee-1', displayName: 'Asha Sharma', email: 'asha@example.test', roles: ['Employee'], permissions: ['attendance.read.own', 'attendance.correction.create'], session: { id: 'session-1', authenticatedAtUtc: '2026-11-27T00:00:00Z', absoluteExpiresAtUtc: '2026-12-03T00:00:00Z', authMethod: 'email-otp' } }
-const approver: CurrentUser = { ...owner, id: 'approver-user', employeeId: 'manager-employee', displayName: 'Assigned Manager', roles: ['Manager'], permissions: ['attendance.correction.approve'] }
+const approver: CurrentUser = { ...owner, id: 'approver-user', employeeId: 'manager-employee', displayName: 'Admin Reviewer', roles: ['AdminHR'], permissions: ['attendance.correction.approve', 'attendance.correction.manage'] }
 const correction: Correction = { id: 'correction-1', employeeId: 'employee-1', employeeCode: 'SG001', employeeName: 'Asha Sharma', workingDate: '2026-11-24', sessionId: 'work-1', type: 'IncorrectCheckIn', requestedInUtc: '2026-11-24T08:45:00Z', requestedOutUtc: '2026-11-24T17:00:00Z', reason: 'The recorded check-in needs review.', status: 'Pending', assignedApproverUserId: approver.id, isDelegated: false, version: 'AAAAAAAAAAE=', revision: 1, createdAtUtc: '2026-11-25T00:00:00Z', decisionAtUtc: null, decisionByUserId: null, remarks: null, appliedSessionId: null }
 const originalValuesJson = JSON.stringify({ recordId: 'record-1', sessionId: 'work-1', checkInAtUtc: '2026-11-24T09:00:00Z', checkOutAtUtc: '2026-11-24T17:00:00Z' })
 const detail = (request: Correction) => ({ request, originalValuesJson, history: [{ id: 'history-1', actorUserId: owner.id, action: 'Submitted', remarks: null, originalValuesJson, newValuesJson: null, createdAtUtc: correction.createdAtUtc }] })
@@ -42,7 +42,7 @@ describe('attendance correction workflow', () => {
     )
     page('/app/attendance-corrections/new?type=EarlyCheckOut&workingDate=2026-11-24&sessionId=work-1')
     await screen.findByText(/checkout is recorded automatically at the server time/)
-    expect(screen.queryByLabelText('Requested check-in (UTC)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Requested check-in (Nepal time)')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Submit correction request' }))
     expect(await screen.findByText('Explain what needs correcting.')).toBeInTheDocument()
     expect(submitted).toBeUndefined()
@@ -58,7 +58,7 @@ describe('attendance correction workflow', () => {
     )
     page('/app/attendance-corrections/new?type=MissingCheckOut&workingDate=2026-11-24&sessionId=work-1')
     await screen.findByText(/your check-out is recorded at that working day's end time/)
-    expect(screen.queryByLabelText('Requested check-out (UTC, optional if left open)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Requested check-out (Nepal time, optional if left open)')).not.toBeInTheDocument()
     expect(await screen.findByRole('option', { name: /missed check-out/ })).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Reason and supporting explanation'), 'I forgot to check out.')
     await userEvent.click(screen.getByRole('button', { name: 'Submit correction request' }))
@@ -82,8 +82,8 @@ describe('attendance correction workflow', () => {
     resolvePolicy()
     expect(await screen.findByText(/within 14 organization-local day/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Working date (AD, organization-local)'), { target: { value: '2026-11-24' } })
-    fireEvent.change(screen.getByLabelText('Requested check-in (UTC)'), { target: { value: '2026-11-24T09:00:00' } })
-    fireEvent.change(screen.getByLabelText('Requested check-out (UTC, optional if left open)'), { target: { value: '2026-11-25T15:00:00' } })
+    fireEvent.change(screen.getByLabelText('Requested check-in (Nepal time)'), { target: { value: '2026-11-24T14:45:00' } })
+    fireEvent.change(screen.getByLabelText('Requested check-out (Nepal time, optional if left open)'), { target: { value: '2026-11-25T20:45:00' } })
     await userEvent.type(screen.getByLabelText('Reason and supporting explanation'), 'Please review this thirty-hour proposal under the configured limit.')
     await userEvent.click(screen.getByRole('button', { name: 'Submit correction request' }))
     await waitFor(() => expect(submitted).toEqual({ workingDate: '2026-11-24', sessionId: null, type: 'MissingFullDay', requestedInUtc: '2026-11-24T09:00:00Z', requestedOutUtc: '2026-11-25T15:00:00Z', reason: 'Please review this thirty-hour proposal under the configured limit.' }))
@@ -95,7 +95,7 @@ describe('attendance correction workflow', () => {
     page('/app/attendance-corrections/new')
     expect(await screen.findByRole('alert')).toHaveTextContent('The API is unavailable')
     expect(screen.getByRole('button', { name: 'Retry policy' })).toBeEnabled()
-    expect(screen.queryByLabelText('Requested check-in (UTC)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Requested check-in (Nepal time)')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Submit correction request' })).not.toBeInTheDocument()
   })
 
@@ -116,9 +116,9 @@ describe('attendance correction workflow', () => {
       }),
     )
     page('/app/attendance-corrections/correction-1', approver)
-    const comparison = await screen.findByRole('table', { name: 'Recorded snapshot compared with requested UTC times' })
-    expect(within(comparison).getByText('2026-11-24T09:00:00Z')).toBeInTheDocument()
-    expect(within(comparison).getByText('2026-11-24T08:45:00Z')).toBeInTheDocument()
+    const comparison = await screen.findByRole('table', { name: 'Recorded snapshot compared with requested times' })
+    expect(within(comparison).getByText('24 Nov 2026, 14:45:00')).toBeInTheDocument()
+    expect(within(comparison).getByText('24 Nov 2026, 14:30:00')).toBeInTheDocument()
     expect(screen.getByText('Asha Sharma (SG001)')).toBeInTheDocument()
     await userEvent.selectOptions(screen.getByLabelText('Decision'), 'approve')
     await userEvent.click(screen.getByRole('button', { name: 'Record decision' }))
@@ -198,13 +198,13 @@ describe('attendance correction workflow', () => {
 
   it.each([
     { title: 'HR management alone', actor: { ...approver, permissions: ['attendance.correction.manage'] }, assigned: approver.id },
-    { title: 'an unassigned HR approver', actor: { ...approver, id: 'other-hr', permissions: ['attendance.correction.manage', 'attendance.correction.approve'] }, assigned: approver.id },
+    { title: 'a manager with only the approve permission', actor: { ...approver, permissions: ['attendance.correction.approve'] }, assigned: approver.id },
     { title: 'self-approval even if the record claims assignment', actor: { ...owner, permissions: ['attendance.correction.create', 'attendance.correction.approve'] }, assigned: owner.id },
   ])('hides decision controls for $title', async ({ actor, assigned }) => {
     server.use(http.get('*/api/v1/attendance-corrections/correction-1', () => HttpResponse.json(detail({ ...correction, assignedApproverUserId: assigned }))))
     page('/app/attendance-corrections/correction-1', actor)
     await screen.findByRole('heading', { name: 'Recorded and proposed comparison' })
-    expect(screen.queryByRole('heading', { name: 'Assigned approver decision' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Administrator decision' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Record decision' })).not.toBeInTheDocument()
   })
 })

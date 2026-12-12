@@ -5,7 +5,7 @@ const employeeId = 'correction-employee'
 const requested = { id: requestId, employeeId, employeeCode: 'SG001', employeeName: 'Asha Sharma', workingDate: '2026-11-26', sessionId: null, type: 'MissingFullDay', requestedInUtc: '2026-11-26T03:15:00Z', requestedOutUtc: '2026-11-26T11:15:00Z', reason: 'The terminal was unavailable.', status: 'Pending', assignedApproverUserId: 'approver-user', isDelegated: false, version: 'AAAAAAAAAAE=', revision: 1, createdAtUtc: '2026-11-27T00:00:00Z', decisionAtUtc: null, decisionByUserId: null, remarks: null, appliedSessionId: null }
 const originalValuesJson = JSON.stringify({ recordId: null, sessionId: null, checkInAtUtc: null, checkOutAtUtc: null })
 async function authenticate(page: Page, approver = false) {
-  const user = { id: approver ? 'approver-user' : 'employee-user', employeeId: approver ? 'manager-employee' : employeeId, displayName: approver ? 'Team Manager' : 'Asha Sharma', email: approver ? 'manager@example.test' : 'asha@example.test', roles: [approver ? 'Manager' : 'Employee'], permissions: approver ? ['attendance.correction.approve'] : ['attendance.read.own', 'attendance.correction.create'], session: { id: 'signed-in-session', authenticatedAtUtc: '2026-11-27T00:00:00Z', absoluteExpiresAtUtc: '2026-12-03T00:00:00Z', authMethod: 'email-otp' } }
+  const user = { id: approver ? 'approver-user' : 'employee-user', employeeId: approver ? 'manager-employee' : employeeId, displayName: approver ? 'Admin Reviewer' : 'Asha Sharma', email: approver ? 'manager@example.test' : 'asha@example.test', roles: [approver ? 'AdminHR' : 'Employee'], permissions: approver ? ['attendance.correction.approve', 'attendance.correction.manage'] : ['attendance.read.own', 'attendance.correction.create'], session: { id: 'signed-in-session', authenticatedAtUtc: '2026-11-27T00:00:00Z', absoluteExpiresAtUtc: '2026-12-03T00:00:00Z', authMethod: 'email-otp' } }
   await page.route('**/api/v1/auth/**', route => {
     const path = new URL(route.request().url()).pathname
     if (path.endsWith('/me')) return route.fulfill({ json: user })
@@ -15,7 +15,7 @@ async function authenticate(page: Page, approver = false) {
   })
 }
 
-test('employee submits explicit UTC proposal and sees a pending comparison without approval controls', async ({ page }, testInfo) => {
+test('employee submits Nepal-time proposal and sees a pending comparison without approval controls', async ({ page }, testInfo) => {
   await authenticate(page)
   let submitted: Record<string, unknown> | undefined
   await page.route('**/api/v1/attendance/me?*', route => route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 20 } }))
@@ -33,14 +33,14 @@ test('employee submits explicit UTC proposal and sees a pending comparison witho
   await page.goto('/app/attendance-corrections/new')
   await expect(page.getByText('Current policy:', { exact: false })).toContainText('24 hour(s)')
   await page.getByLabel('Working date (AD, organization-local)').fill('2026-11-26')
-  await page.getByLabel('Requested check-in (UTC)', { exact: true }).fill('2026-11-26T03:15:00')
-  await page.getByLabel('Requested check-out (UTC, optional if left open)').fill('2026-11-26T11:15:00')
+  await page.getByLabel('Requested check-in (Nepal time)', { exact: true }).fill('2026-11-26T09:00:00')
+  await page.getByLabel('Requested check-out (Nepal time, optional if left open)').fill('2026-11-26T17:00:00')
   await page.getByLabel('Reason and supporting explanation').fill(requested.reason)
   await page.getByRole('button', { name: 'Submit correction request' }).click()
   await expect(page.getByRole('heading', { name: 'Recorded and proposed comparison' })).toBeVisible()
   expect(submitted).toEqual({ workingDate: '2026-11-26', sessionId: null, type: 'MissingFullDay', requestedInUtc: '2026-11-26T03:15:00Z', requestedOutUtc: '2026-11-26T11:15:00Z', reason: requested.reason })
   await expect(page.getByText('Pending', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Assigned approver decision' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Administrator decision' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Cancel correction request' })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('correction-proposal-desktop.png'), fullPage: true })
 })
@@ -71,7 +71,7 @@ test('assigned approval waits for persisted response and sends the reviewed vers
   release!()
   await expect(page.getByText('Approved', { exact: true })).toBeVisible()
   expect(submitted).toEqual({ version: requested.version, remarks: 'Checked the evidence.' })
-  await expect(page.getByRole('heading', { name: 'Assigned approver decision' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Administrator decision' })).toHaveCount(0)
 })
 
 test('stale approver decision requires reload before sending the new request version', async ({ page }, testInfo) => {

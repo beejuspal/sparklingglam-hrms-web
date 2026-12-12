@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -11,7 +11,14 @@ import { AttendancePage } from './AttendancePage'
 
 const user: CurrentUser = { id: 'user-1', employeeId: 'employee-1', displayName: 'Asha Sharma', email: 'asha@example.test', roles: ['Employee'], permissions: ['attendance.read.own', 'attendance.write.own', 'attendance.correction.create'], session: { id: 'session-1', authenticatedAtUtc: '2026-11-27T00:00:00Z', absoluteExpiresAtUtc: '2026-12-03T00:00:00Z', authMethod: 'email-otp' } }
 const record = { id: 'record-1', employeeId: 'employee-1', workingDate: '2026-11-26', timeZoneId: 'Asia/Kathmandu', classification: 'Unclassified', completeness: 'Open', workedSeconds: 3600, breakSeconds: 300, version: 'AAAAAAAAAAE=', sessions: [{ id: 'work-1', checkInAtUtc: '2026-11-26T17:45:00Z', checkOutAtUtc: null, source: 'Browser', version: 'AAAAAAAAAAE=', breaks: [] }] }
-beforeEach(() => { Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function(this: HTMLDialogElement) { this.open = true } }); Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function(this: HTMLDialogElement) { this.open = false } }); vi.stubGlobal('BroadcastChannel', class { onmessage = null; postMessage() {} }); authenticationChanged('signed-in'); server.use(http.get('*/api/v1/attendance/me', () => HttpResponse.json({ items: [], total: 0, page: 1, pageSize: 20, from: '2026-11-22', to: '2026-11-28' }))) })
+// Test calendar: a BS date is the AD date with 57 added to the year.
+const calendar = http.get('*/api/v1/calendar/convert', ({ request }) => {
+  const params = new URL(request.url).searchParams
+  const ad = params.get('ad') ?? params.get('bs')!.replace(/^\d{4}/, year => String(Number(year) - 57))
+  const bs = ad.replace(/^\d{4}/, year => String(Number(year) + 57))
+  return HttpResponse.json({ ad, bs, bsYear: Number(bs.slice(0, 4)), bsMonth: Number(bs.slice(5, 7)), bsDay: Number(bs.slice(8)), daysInBsMonth: 30 })
+})
+beforeEach(() => { Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function(this: HTMLDialogElement) { this.open = true } }); Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function(this: HTMLDialogElement) { this.open = false } }); vi.stubGlobal('BroadcastChannel', class { onmessage = null; postMessage() {} }); authenticationChanged('signed-in'); server.use(http.get('*/api/v1/attendance/me', () => HttpResponse.json({ items: [], total: 0, page: 1, pageSize: 20, from: '2026-11-22', to: '2026-11-28' })), calendar) })
 function page(path = '/app/attendance', permissions = user.permissions, employeeId: string | null = user.employeeId) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(meKey, { ...user, permissions, employeeId })
@@ -26,7 +33,7 @@ describe('basic attendance', () => {
       http.get('*/api/v1/attendance/employees/:id', () => HttpResponse.json(history)),
     )
     page(path)
-    expect(await screen.findByRole('heading', { name: '2026-11-26 · Open' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '2083-11-26 BS · Open' })).toBeInTheDocument()
     expect(screen.queryByText('Viewing attendance for')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: user.displayName })).not.toBeInTheDocument()
     expect(screen.queryByText(/Employee details are unavailable/)).not.toBeInTheDocument()
@@ -51,11 +58,18 @@ describe('basic attendance', () => {
       }),
     )
     page(path, ['attendance.read.own', 'attendance.read.team'])
-    expect(await screen.findByRole('heading', { name: '2026-01-02 · Open' })).toBeInTheDocument()
-    expect(screen.getByLabelText('History from (AD)')).toHaveValue('2025-12-29')
-    expect(screen.getByLabelText('History to (AD, inclusive)')).toHaveValue('2026-01-04')
+    expect(await screen.findByRole('heading', { name: '2083-01-02 BS · Open' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('History from (BS)')).toHaveValue('2082-12-29'))
+    await waitFor(() => expect(screen.getByLabelText('History to (BS, inclusive)')).toHaveValue('2083-01-04'))
     expect(received?.has('from')).toBe(false)
     expect(received?.has('to')).toBe(false)
+  })
+  it('asks for no check-in or check-out on a weekly day off', async () => {
+    server.use(http.get('*/api/v1/attendance/current', () => HttpResponse.json({ record: null, openSessionId: null, canCheckIn: false, canCheckOut: false, officeStartTime: '09:00', officeEndTime: '17:00', weeklyOff: true })))
+    page()
+    expect(await screen.findByText('Weekly day off')).toBeInTheDocument()
+    expect(screen.getByText(/counted as present/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /check (in|out)/i })).not.toBeInTheDocument()
   })
   it('retries a lost check-in response using the same UUID and no client identity or clock', async () => {
     const keys: string[] = []
@@ -137,14 +151,23 @@ describe('basic attendance', () => {
     await screen.findByText('Attendance is complete for today. Another check-in is not allowed.')
     expect(screen.getByRole('button', { name: 'Check in' })).toBeDisabled()
   })
+  it('picks a history date from the Nepali calendar', async () => {
+    server.use(http.get('*/api/v1/calendar/metadata', () => HttpResponse.json({ minAd: '2020-01-01', maxAd: '2035-12-31', minBs: '2077-01-01', maxBs: '2092-12-30', todayAd: '2026-11-28', todayBs: '2083-11-28', timeZoneId: 'Asia/Kathmandu', months: [{ value: 11, name: 'Falgun' }] })))
+    page('/app/attendance/employees/employee-2', ['attendance.read.team'])
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open Nepali calendar' })[0]!)
+    expect(await screen.findByText('Falgun 2083 BS')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: '2083-11-05' }))
+    await waitFor(() => expect(screen.getByLabelText('History from (BS)')).toHaveValue('2083-11-05'))
+    expect(screen.queryByRole('group', { name: 'History from (BS) calendar' })).not.toBeInTheDocument()
+  })
   it('loads another authorized employee history without providing clock controls', async () => {
     let query: URLSearchParams | undefined
     server.use(http.get('*/api/v1/attendance/employees/:id', ({ request }) => { query = new URL(request.url).searchParams; return HttpResponse.json({ items: [{ ...record, employeeId: 'employee-2' }], total: 1, page: 1, pageSize: 20 }) }))
     page('/app/attendance/employees/employee-2', ['attendance.read.team'])
-    fireEvent.change(screen.getByLabelText('History from (AD)'), { target: { value: '2026-11-26' } })
-    fireEvent.change(screen.getByLabelText('History to (AD, inclusive)'), { target: { value: '2026-11-27' } })
+    fireEvent.change(screen.getByLabelText('History from (BS)'), { target: { value: '2083-11-26' } })
+    fireEvent.change(screen.getByLabelText('History to (BS, inclusive)'), { target: { value: '2083-11-27' } })
     await userEvent.click(screen.getByRole('button', { name: 'Load history' }))
-    expect(await screen.findByRole('heading', { name: '2026-11-26 · Open' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '2083-11-26 BS · Open' })).toBeInTheDocument()
     expect(query?.get('from')).toBe('2026-11-26')
     expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument()
     expect(screen.queryByText('Request correction for this session')).not.toBeInTheDocument()
@@ -164,7 +187,7 @@ describe('basic attendance', () => {
     page()
     expect(await screen.findByText('You did not check out in time, so this day is marked absent.')).toBeInTheDocument()
     expect(screen.getByText(/Check out by 17:05/)).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: '2026-11-26 · Absent (missed check-out)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '2083-11-26 BS · Absent (missed check-out)' })).toBeInTheDocument()
     const links = screen.getAllByRole('link', { name: 'Request missing check-out correction' })
     expect(links[0]).toHaveAttribute('href', '/app/attendance-corrections/new?type=MissingCheckOut&workingDate=2026-11-26&sessionId=work-1')
     expect(screen.getByRole('button', { name: 'Check in' })).toBeDisabled()

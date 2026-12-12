@@ -20,7 +20,7 @@ const admin: CurrentUser = { ...hr, id: 'admin-user', employeeId: null, displayN
 const staff: CurrentUser = { ...hr, id: 'staff-user', employeeId: 'employee-1', displayName: 'Asha Sharma', roles: ['Employee'], permissions: ['salary.read.own'] }
 const line: PayrollRunDetail['lines'][number] = { id: 'line-1', employeeId: 'employee-1', employeeCode: 'SG001', employeeName: 'Asha Sharma', paidDays: 30, absentDays: 0, unpaidLeaveDays: 0, basicMonthly: 30000, earnedBasic: 30000, allowances: 2000, includeFestival: false, festivalAmount: null, festival: 0, gross: 32000, ssfEmployee: 3300, ssfEmployer: 6000, cit: 0, tds: 0, otherDeductions: 0, totalDeductions: 3300, net: 28700,
   items: [{ kind: 'Earning', name: 'Basic salary', amount: 30000 }, { kind: 'Earning', name: 'Transport', amount: 2000 }, { kind: 'Deduction', name: 'SSF employee contribution', amount: 3300 }, { kind: 'Employer', name: 'SSF employer contribution', amount: 6000 }], warnings: [] }
-const run: PayrollRunDetail['run'] = { id: 'run-1', bsYear: 2083, bsMonth: 7, fiscalYear: 2083, fromDate: '2026-10-18', toDate: '2026-11-16', monthDays: 30, status: 'Draft', warnings: ['No income tax slabs are configured for FY 2083/84, so TDS is 0 for everyone.'], employeeCount: 1, totalGross: 32000, totalNet: 28700, createdByUserId: 'hr-user', submittedByUserId: null, submittedAtUtc: null, approvedByUserId: null, approvedAtUtc: null, calculatedAtUtc: '2026-11-17T00:00:00Z', version: 'AAAAAAAAAAE=', monthEnded: true }
+const run: PayrollRunDetail['run'] = { id: 'run-1', bsYear: 2083, bsMonth: 7, fiscalYear: 2083, fromDate: '2026-10-18', toDate: '2026-11-16', monthDays: 30, status: 'Draft', warnings: ['No income tax slabs are configured for FY 2083/84, so TDS is 0 for everyone.'], employeeCount: 1, totalGross: 32000, totalNet: 28700, createdByUserId: 'hr-user', submittedByUserId: null, submittedAtUtc: null, approvedByUserId: null, approvedAtUtc: null, calculatedAtUtc: '2026-11-17T00:00:00Z', version: 'AAAAAAAAAAE=', monthEnded: true, needsRecalculation: false }
 const detail = (overrides: Partial<typeof run> = {}, lineOverrides: Partial<typeof line> = {}): PayrollRunDetail => ({ run: { ...run, ...overrides }, lines: [{ ...line, ...lineOverrides }], history: [] })
 
 beforeEach(() => {
@@ -70,6 +70,18 @@ describe('payroll run', () => {
     server.use(http.get('*/api/v1/payroll/runs/run-1', () => HttpResponse.json(detail({ status: 'Submitted', submittedByUserId: 'hr-user', monthEnded: false }))))
     show(<PayrollRunPage />, '/app/payroll/runs/run-1', '/app/payroll/runs/:id', admin)
     expect(await screen.findByRole('button', { name: 'Approve payroll' })).toBeDisabled()
+  })
+  it('asks for a recalculation when the draft was calculated before the month ended', async () => {
+    let recalculated = false
+    server.use(http.get('*/api/v1/payroll/runs/run-1', () => HttpResponse.json(detail({ needsRecalculation: true }))),
+      http.post('*/api/v1/payroll/runs/run-1/recalculate', () => { recalculated = true; return HttpResponse.json(detail({ version: 'AAAAAAAAAAI=' })) }))
+    show(<PayrollRunPage />, '/app/payroll/runs/run-1', '/app/payroll/runs/:id', hr)
+    expect(await screen.findByText(/calculated before the month ended/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Recalculate now' }))
+    await waitFor(() => expect(recalculated).toBe(true))
+    expect(await screen.findByRole('button', { name: 'Submit for approval' })).toBeEnabled()
+    expect(screen.queryByText(/calculated before the month ended/)).not.toBeInTheDocument()
   })
   it('refuses to create a draft for a month after the current BS month', async () => {
     let created = false

@@ -17,7 +17,7 @@ async function setup(page: Page, permissions = ['employees.read', 'employees.cre
     const path = new URL(route.request().url()).pathname
     if (route.request().method() !== 'GET') expect(route.request().headers()['x-csrf-token']).toBe('people-csrf')
     if (path.includes('/lookups/')) return route.fulfill({ json: { items: [lookup] } })
-    if (path.endsWith('/assignments')) return route.fulfill({ json: { employment: [], managers: [], approvers: [] } })
+    if (path.endsWith('/assignments')) return route.fulfill({ json: { employment: [], managers: [] } })
     if (path.endsWith('/photo')) return route.fulfill({ status: 404, json: {} })
     if (path.endsWith(`/employees/${employee.id}`)) return route.fulfill({ json: employee })
     if (path.endsWith('/employees') && route.request().method() === 'GET') return route.fulfill({ json: { items: [employee], total: 1, page: 1, pageSize: 20 } })

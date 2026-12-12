@@ -48,9 +48,10 @@ function RunActions({ run, canManage, canApprove, isSubmitter }: { run: PayrollR
   const open = !run.monthEnded
   return <div className="mt-5 space-y-3">
     <div className="flex flex-wrap gap-3">
-      {run.status === 'Draft' && canManage && <><button className="secondary-button" type="button" disabled={busy} onClick={() => recalc.mutate()}>{recalc.isPending ? 'Recalculating…' : 'Recalculate'}</button><button className="primary-button" type="button" disabled={busy || open} onClick={() => move.mutate('submit')}>{move.isPending ? 'Submitting…' : 'Submit for approval'}</button></>}
+      {run.status === 'Draft' && canManage && <><button className="secondary-button" type="button" disabled={busy} onClick={() => recalc.mutate()}>{recalc.isPending ? 'Recalculating…' : 'Recalculate'}</button><button className="primary-button" type="button" disabled={busy || open || run.needsRecalculation} onClick={() => move.mutate('submit')}>{move.isPending ? 'Submitting…' : 'Submit for approval'}</button></>}
       {run.status === 'Submitted' && canApprove && !isSubmitter && <button className="primary-button" type="button" disabled={busy || open} onClick={() => move.mutate('approve')}>{move.isPending ? 'Approving…' : 'Approve payroll'}</button>}
     </div>
+    {run.needsRecalculation && <div className="info-note flex flex-wrap items-center gap-3" role="status"><span>This draft was calculated before the month ended. Recalculate it so the final attendance and leave are used before submitting.</span>{canManage && <button className="secondary-button" type="button" disabled={busy} onClick={() => recalc.mutate()}>Recalculate now</button>}</div>}
     {open && run.status !== 'Approved' && <p className="info-note">This month has not ended yet. Payroll can be submitted and approved from the day after <BsDate value={run.toDate} />; recalculate it then.</p>}
     {run.status === 'Draft' && canApprove && <p className="text-sm text-stone-600">Approve appears once the run is submitted. An administrator who did not submit it approves it: if you submit it, another SuperAdmin or AdminHR must approve.</p>}
     {run.status === 'Submitted' && canApprove && isSubmitter && <p className="text-sm text-stone-600">You submitted this run, so another administrator (SuperAdmin or AdminHR) must approve it.</p>}

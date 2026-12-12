@@ -14,7 +14,7 @@ export function SchedulingPage() {
   const [tab, setTab] = useState('shifts')
   const metadata = useQuery({ queryKey: [...calendarKey, 'metadata'], queryFn: ({ signal }) => getCalendarMetadata(signal), enabled: manage || holidays })
   if (!manage && !holidays) return <NoAccess />
-  const tabs = [...(manage ? [['shifts', 'Work shifts'], ['assignments', 'Employee assignments']] : []), ...(holidays ? [['holidays', 'Holidays']] : []), ...(manage ? [['special', 'Special working days'], ['periods', 'Year periods']] : [])]
+  const tabs = [...(manage ? [['shifts', 'Work shifts'], ['assignments', 'Employee assignments']] : []), ...(holidays ? [['holidays', 'Holidays']] : []), ...(manage ? [['special', 'Special working days'], ['periods', 'Leave periods']] : [])]
   const current = tabs.some(([key]) => key === tab) ? tab : tabs[0]![0]
   return <>
     <PageHeader eyebrow="Organization calendar" title="Shifts & holidays" description="Configure when people work, keep holiday rules clear and preserve effective-dated history." />

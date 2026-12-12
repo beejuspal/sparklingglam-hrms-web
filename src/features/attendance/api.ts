@@ -11,7 +11,7 @@ export type AttendanceRecord = z.infer<typeof attendanceRecordSchema>
 export type ClockAction = 'check-in' | 'check-out'
 const base = '/api/v1/attendance'
 export async function getCurrentAttendance(signal?: AbortSignal) {
-  return z.object({ record: attendanceRecordSchema.nullable(), openSessionId: z.string().nullable(), canCheckIn: z.boolean(), canCheckOut: z.boolean(), officeStartTime: z.string(), officeEndTime: z.string(), checkOutDeadlineTime: z.string().optional(), workingDate: z.string().optional(), timeZoneId: z.string().optional(), shiftName: z.string().nullable().optional(), earlyCheckoutRequest: z.object({ id: z.string(), status: z.string(), requestedOutUtc: z.string().nullable(), reason: z.string() }).nullable().optional() }).parse(await apiRequest(`${base}/current`, { signal, renewSession: true }))
+  return z.object({ record: attendanceRecordSchema.nullable(), openSessionId: z.string().nullable(), canCheckIn: z.boolean(), canCheckOut: z.boolean(), officeStartTime: z.string(), officeEndTime: z.string(), checkOutDeadlineTime: z.string().optional(), weeklyOff: z.boolean().optional(), workingDate: z.string().optional(), timeZoneId: z.string().optional(), shiftName: z.string().nullable().optional(), earlyCheckoutRequest: z.object({ id: z.string(), status: z.string(), requestedOutUtc: z.string().nullable(), reason: z.string() }).nullable().optional() }).parse(await apiRequest(`${base}/current`, { signal, renewSession: true }))
 }
 export async function clockAttendance(action: ClockAction, idempotencyKey: string) {
   return attendanceRecordSchema.parse(await apiRequest(`${base}/${action}`, { method: 'POST', body: {}, idempotencyKey, renewSession: true }))

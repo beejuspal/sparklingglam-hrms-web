@@ -22,9 +22,16 @@ export async function getCorrection(id: string, signal?: AbortSignal) {
 export async function createCorrection(body: CorrectionInput) { return correctionSchema.parse(await apiRequest(base, { method: 'POST', body, renewSession: true })) }
 export async function reviseCorrection(id: string, body: { version: string; reason: string; requestedInUtc: string | null; requestedOutUtc: string | null }) { return correctionSchema.parse(await apiRequest(`${base}/${encodeURIComponent(id)}/revise`, { method: 'POST', body, renewSession: true })) }
 export async function decideCorrection(id: string, action: 'approve' | 'reject' | 'more-information' | 'cancel', body: { version: string; remarks: string | null }) { return correctionSchema.parse(await apiRequest(`${base}/${encodeURIComponent(id)}/${action}`, { method: 'POST', body, renewSession: true })) }
-export async function reassignCorrection(id: string, body: { version: string; approverUserId: string; remarks: string }) { return correctionSchema.parse(await apiRequest(`${base}/${encodeURIComponent(id)}/reassign`, { method: 'POST', body, renewSession: true })) }
 export function correctionLabel(value: string) { return value.replace(/([a-z])([A-Z])/g, '$1 $2') }
-export function utcProposal(value: string): string | null { return value ? `${value.length === 16 ? `${value}:00` : value}Z` : null }
-export function utcInput(value: string | null) { return value ? new Date(value).toISOString().slice(0, 19) : '' }
+// The organization runs on Nepal time (UTC+05:45, no daylight saving). The API sends and receives UTC.
+const nepalOffsetMs = (5 * 60 + 45) * 60_000
+const nepalFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kathmandu', dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' })
+export function nepalTime(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? value : nepalFormat.format(date) }
+export function utcProposal(value: string): string | null {
+  if (!value) return null
+  const time = Date.parse(`${value}+05:45`)
+  return Number.isNaN(time) ? value : new Date(time).toISOString().replace('.000Z', 'Z')
+}
+export function nepalInput(value: string | null) { return value ? new Date(Date.parse(value) + nepalOffsetMs).toISOString().slice(0, 19) : '' }
 export const originalSnapshotSchema = z.object({ recordId: z.string().nullable(), sessionId: z.string().nullable(), checkInAtUtc: z.string().nullable(), checkOutAtUtc: z.string().nullable() })
 export function originalSnapshot(value: string) { try { const parsed = originalSnapshotSchema.safeParse(JSON.parse(value)); return parsed.success ? parsed.data : null } catch { return null } }

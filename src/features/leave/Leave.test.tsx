@@ -14,7 +14,7 @@ import { LeaveRequestPage } from './LeaveRequestPage'
 import type { LeaveRequest } from './api'
 
 const owner: CurrentUser = { id: 'owner-user', employeeId: 'employee-1', displayName: 'Asha Sharma', email: 'asha@example.test', roles: ['Employee'], permissions: ['leave.read.own', 'leave.request.create'], session: { id: 's1', authenticatedAtUtc: '2026-11-27T00:00:00Z', absoluteExpiresAtUtc: '2026-12-03T00:00:00Z', authMethod: 'email-otp' } }
-const manager: CurrentUser = { ...owner, id: 'manager-user', employeeId: 'manager-employee', roles: ['Manager'], permissions: ['leave.read.team', 'leave.request.approve'] }
+const manager: CurrentUser = { ...owner, id: 'manager-user', employeeId: 'manager-employee', roles: ['AdminHR'], permissions: ['leave.read.all', 'leave.request.approve', 'leave.request.manage'] }
 const request: LeaveRequest = { id: 'request-1', employeeId: 'employee-1', employeeCode: 'SG001', employeeName: owner.displayName, startDate: '2026-11-28', endDate: '2026-11-28', dayPart: 'Full', requestedDays: 1, workingDays: null, reason: 'Family appointment.', status: 'Pending', assignedApproverUserId: null, attachmentId: null, version: 'AAAAAAAAAAE=', createdAtUtc: '2026-11-27T01:00:00Z', decisionAtUtc: null, decisionByUserId: null, remarks: null, warnings: ['Working calendar is not configured.'] }
 const day = { date: '2026-11-28', dayPart: 'Full', requestedUnits: 1, workingUnits: null, calendarKind: 'Unconfigured' }
 const quote = { employeeId: owner.employeeId, startDate: request.startDate, endDate: request.endDate, dayPart: 'Full', requestedDays: 1, workingDays: null, warnings: request.warnings, days: [day] }
@@ -150,7 +150,7 @@ describe('simple leave requests', () => {
 })
 
 describe('simple leave review', () => {
-  it('allows a team manager to review without an assigned-approver setup and waits for persistence', async () => {
+  it('lets an administrator review and waits for persistence', async () => {
     let finish: (() => void) | undefined; let body: unknown; let current = request
     server.use(http.get('*/api/v1/leave/requests/request-1', () => HttpResponse.json(detail(current))), http.post('*/api/v1/leave/requests/request-1/approve', async ({ request: incoming }) => { body = await incoming.json(); await new Promise<void>(resolve => { finish = resolve }); current = { ...request, status: 'Approved', version: 'AAAAAAAAAAI=' }; return HttpResponse.json(current) }))
     show(<LeaveRequestPage />, '/app/leave/requests/request-1', manager)
@@ -172,6 +172,23 @@ describe('simple leave review', () => {
     expect(await screen.findByRole('button', { name: 'Cancel pending request' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Decision')).not.toBeInTheDocument()
   })
+  it('lets an administrator cancel approved leave only with a reason', async () => {
+    let body: unknown; let current: LeaveRequest = { ...request, status: 'Approved' }
+    server.use(http.get('*/api/v1/leave/requests/request-1', () => HttpResponse.json(detail(current))), http.get('*/api/v1/leave/requests/request-1/deliveries', () => HttpResponse.json({ items: [] })), http.post('*/api/v1/leave/requests/request-1/cancel', async ({ request: incoming }) => { body = await incoming.json(); current = { ...current, status: 'Cancelled', version: 'AAAAAAAAAAI=' }; return HttpResponse.json(current) }))
+    show(<LeaveRequestPage />, '/app/leave/requests/request-1', manager)
+    const cancel = await screen.findByRole('button', { name: 'Cancel approved leave' })
+    expect(cancel).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('Reason for cancelling'), 'Employee came to work.')
+    await userEvent.click(cancel)
+    expect(await screen.findByText('Approved leave cancelled. The days are back in the balance.')).toBeInTheDocument()
+    expect(body).toEqual({ version: request.version, remarks: 'Employee came to work.' })
+  })
+  it('does not offer an employee a way to cancel their own approved leave', async () => {
+    server.use(http.get('*/api/v1/leave/requests/request-1', () => HttpResponse.json(detail({ ...request, status: 'Approved' }))))
+    show(<LeaveRequestPage />, '/app/leave/requests/request-1')
+    await screen.findByText('Family appointment.')
+    expect(screen.queryByRole('button', { name: /Cancel/ })).not.toBeInTheDocument()
+  })
   it('keeps rejection independent of absence and unpaid classifications', async () => {
     server.use(http.get('*/api/v1/leave/requests/request-1', () => HttpResponse.json(detail({ ...request, status: 'Rejected', remarks: 'Please attend work.' }))))
     show(<LeaveRequestPage />, '/app/leave/requests/request-1')
@@ -179,7 +196,7 @@ describe('simple leave review', () => {
     expect(screen.queryByLabelText('Decision')).not.toBeInTheDocument()
   })
   it('does not report approval success for a stale version', async () => {
-    server.use(http.post('*/api/v1/leave/requests/request-1/approve', () => HttpResponse.json({ title: 'Reload before deciding.', code: 'concurrency_conflict' }, { status: 409, headers: { 'Content-Type': 'application/problem+json' } })))
+    server.use(http.post('*/api/v1/leave/requests/request-1/approve', () => HttpResponse.json({ title: 'Reload before deciding.', code: 'concurrency_conflict' }, { status: 409, headers: { 'Content-Type': 'application/problem+json' } })), http.get('*/api/v1/leave/requests/request-1/deliveries', () => HttpResponse.json({ items: [] })))
     show(<LeaveRequestPage />, '/app/leave/requests/request-1', manager); await screen.findByLabelText('Decision')
     await userEvent.selectOptions(screen.getByLabelText('Decision'), 'approve'); await userEvent.click(screen.getByRole('button', { name: 'Record decision' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Reload before deciding.'); expect(screen.queryByText('Decision recorded: Approved.')).not.toBeInTheDocument()

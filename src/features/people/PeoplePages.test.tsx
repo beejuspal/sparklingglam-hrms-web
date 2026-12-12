@@ -28,7 +28,7 @@ function page(path: string, permissions = user.permissions, employeeId: string |
 describe('employee management', () => {
   it('shows an employee their own emergency contact without HR edit controls', async () => {
     const emergencyContact = { name: 'Sita Sharma', relationship: 'Sibling', phone: '98765' }
-    server.use(http.get('*/api/v1/people/employees/:id', () => HttpResponse.json({ ...employee, emergencyContact })), http.get('*/api/v1/people/employees/:id/assignments', () => HttpResponse.json({ employment: [], managers: [], approvers: [] })))
+    server.use(http.get('*/api/v1/people/employees/:id', () => HttpResponse.json({ ...employee, emergencyContact })), http.get('*/api/v1/people/employees/:id/assignments', () => HttpResponse.json({ employment: [], managers: [] })))
     page('/app/employees/employee-1', ['employees.read.own'], employee.id)
     expect(await screen.findByRole('heading', { name: 'Emergency contact' })).toBeInTheDocument()
     expect(screen.getByText('Sita Sharma')).toBeInTheDocument()
@@ -36,6 +36,11 @@ describe('employee management', () => {
     expect(screen.getByText('98765')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit employee' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Upload photo' })).not.toBeInTheDocument()
+  })
+  it('shows HR that an active employee has a deactivated sign-in', async () => {
+    server.use(http.get('*/api/v1/people/employees', () => HttpResponse.json({ items: [{ ...employee, signInDeactivated: true }], total: 1, page: 1, pageSize: 20 })))
+    page('/app/employees')
+    expect(await screen.findByText('Sign-in deactivated')).toBeInTheDocument()
   })
   it('limits the scope picker and hides create controls for an employee', async () => {
     let scope = ''
@@ -67,7 +72,7 @@ describe('employee management', () => {
     expect(creates).toBe(0)
   })
   it('keeps an edit open and explains a stale rowversion conflict', async () => {
-    server.use(http.get('*/api/v1/people/employees/:id', () => HttpResponse.json(employee)), http.get('*/api/v1/people/employees/:id/assignments', () => HttpResponse.json({ employment: [], managers: [], approvers: [] })), http.post('*/api/v1/people/employees/:id', () => HttpResponse.json({ title: 'The record was updated by another request.', code: 'concurrency_conflict' }, { status: 409, headers: { 'content-type': 'application/problem+json' } })))
+    server.use(http.get('*/api/v1/people/employees/:id', () => HttpResponse.json(employee)), http.get('*/api/v1/people/employees/:id/assignments', () => HttpResponse.json({ employment: [], managers: [] })), http.post('*/api/v1/people/employees/:id', () => HttpResponse.json({ title: 'The record was updated by another request.', code: 'concurrency_conflict' }, { status: 409, headers: { 'content-type': 'application/problem+json' } })))
     page('/app/employees/employee-1')
     await userEvent.click(await screen.findByRole('button', { name: 'Edit employee' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save employee' }))
@@ -77,7 +82,7 @@ describe('employee management', () => {
   it('uses the refreshed employee version for a following assignment', async () => {
     let version = employee.version
     const versions: string[] = []
-    server.use(http.get('*/api/v1/people/employees/:id', () => HttpResponse.json({ ...employee, version })), http.get('*/api/v1/people/employees/:id/assignments', () => HttpResponse.json({ employment: [], managers: [], approvers: [] })), http.post('*/api/v1/people/employees/:id/employment', async ({ request }) => { const body = await request.json() as { version: string }; versions.push(body.version); version = 'BQYHCA=='; return HttpResponse.json({ ...employee, version }) }))
+    server.use(http.get('*/api/v1/people/employees/:id', () => HttpResponse.json({ ...employee, version })), http.get('*/api/v1/people/employees/:id/assignments', () => HttpResponse.json({ employment: [], managers: [] })), http.post('*/api/v1/people/employees/:id/employment', async ({ request }) => { const body = await request.json() as { version: string }; versions.push(body.version); version = 'BQYHCA=='; return HttpResponse.json({ ...employee, version }) }))
     page('/app/employees/employee-1')
     for (let index = 0; index < 2; index++) {
       await userEvent.click(await screen.findByRole('button', { name: 'Add employment record' }))
@@ -103,7 +108,7 @@ describe('employee management', () => {
   it('preserves emergency contact details when saving another profile field', async () => {
     const emergencyContact = { name: 'Sita Sharma', relationship: 'Sibling', phone: '98765' }
     let submitted: unknown
-    server.use(http.get('*/api/v1/people/employees/:id', () => HttpResponse.json({ ...employee, emergencyContact })), http.get('*/api/v1/people/employees/:id/assignments', () => HttpResponse.json({ employment: [], managers: [], approvers: [] })), http.post('*/api/v1/people/employees/:id', async ({ request }) => { submitted = await request.json(); return HttpResponse.json({ ...employee, emergencyContact, version: 'BQYHCA==' }) }))
+    server.use(http.get('*/api/v1/people/employees/:id', () => HttpResponse.json({ ...employee, emergencyContact })), http.get('*/api/v1/people/employees/:id/assignments', () => HttpResponse.json({ employment: [], managers: [] })), http.post('*/api/v1/people/employees/:id', async ({ request }) => { submitted = await request.json(); return HttpResponse.json({ ...employee, emergencyContact, version: 'BQYHCA==' }) }))
     page('/app/employees/employee-1')
     await userEvent.click(await screen.findByRole('button', { name: 'Edit employee' }))
     await userEvent.clear(screen.getByLabelText('Phone (optional)'))
@@ -113,7 +118,7 @@ describe('employee management', () => {
   })
   it('rejects non-PNG uploads before transmitting private image content', async () => {
     let uploads = 0
-    server.use(http.get('*/api/v1/people/employees/:id', () => HttpResponse.json(employee)), http.get('*/api/v1/people/employees/:id/assignments', () => HttpResponse.json({ employment: [], managers: [], approvers: [] })), http.post('*/api/v1/people/employees/:id/photo', () => { uploads++; return HttpResponse.json({ id: employee.id, version: 'BQYHCA==' }) }))
+    server.use(http.get('*/api/v1/people/employees/:id', () => HttpResponse.json(employee)), http.get('*/api/v1/people/employees/:id/assignments', () => HttpResponse.json({ employment: [], managers: [] })), http.post('*/api/v1/people/employees/:id/photo', () => { uploads++; return HttpResponse.json({ id: employee.id, version: 'BQYHCA==' }) }))
     page('/app/employees/employee-1')
     const fileInput = await screen.findByLabelText(/Upload PNG/)
     fireEvent.change(fileInput, { target: { files: [new File(['private'], 'image.jpg', { type: 'image/jpeg' })] } })

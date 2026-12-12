@@ -9,6 +9,7 @@ export const employeeSchema = z.object({
   id: z.string(), userId: z.string().nullable(), employeeCode: z.string(), firstName: z.string(), lastName: z.string(), workEmail: z.string(), phone: z.string().nullable(),
   joiningDate: z.string(), leavingDate: z.string().nullable(), status: z.enum(['Active', 'Inactive', 'Resigned']), version: z.string(),
   emergencyContact: z.object({ name: z.string(), relationship: z.string(), phone: z.string() }).nullable().optional(), photoFileObjectId: z.string().nullable().optional(),
+  signInDeactivated: z.boolean().optional(),
 })
 export type Employee = z.infer<typeof employeeSchema>
 export type EmployeeScope = 'all' | 'team' | 'own'
@@ -17,7 +18,6 @@ const interval = { id: z.string(), effectiveFrom: z.string(), effectiveTo: z.str
 const assignmentsSchema = z.object({
   employment: z.array(z.object({ ...interval, departmentId: z.string(), designationId: z.string(), workLocationId: z.string(), employmentType: z.string() })),
   managers: z.array(z.object({ ...interval, managerEmployeeId: z.string() })),
-  approvers: z.array(z.object({ ...interval, approverUserId: z.string(), requestKind: z.string() })),
 })
 export type Assignments = z.infer<typeof assignmentsSchema>
 export const peopleKey = ['people'] as const
@@ -42,12 +42,9 @@ export async function saveEmployee(body: Omit<Employee, 'id' | 'userId' | 'versi
 export async function getAssignments(id: string, signal?: AbortSignal) {
   return assignmentsSchema.parse(await apiRequest(`${base}/employees/${encodeURIComponent(id)}/assignments`, { signal, renewSession: true }))
 }
-export async function saveAssignment(id: string, kind: 'employment' | 'manager' | 'approver', body: Record<string, string | null>) {
+export async function saveAssignment(id: string, kind: 'employment' | 'manager', body: Record<string, string | null>) {
   return employeeSchema.parse(await apiRequest(`${base}/employees/${encodeURIComponent(id)}/${kind}`, { method: 'POST', body, renewSession: true }))
 }
-export async function getApprovers(search: string, requestKind: string, signal?: AbortSignal) {
-  return z.object({ items: z.array(z.object({ id: z.string(), displayName: z.string(), email: z.string() })) }).parse(await apiRequest(`${base}/approvers?search=${encodeURIComponent(search)}&requestKind=${encodeURIComponent(requestKind)}`, { signal, renewSession: true })).items
-}
-export async function endAssignment(id: string, kind: 'employment' | 'manager' | 'approver', assignmentId: string, effectiveTo: string, version: string) {
+export async function endAssignment(id: string, kind: 'employment' | 'manager', assignmentId: string, effectiveTo: string, version: string) {
   return employeeSchema.parse(await apiRequest(`${base}/employees/${encodeURIComponent(id)}/${kind}/${encodeURIComponent(assignmentId)}/end`, { method: 'POST', body: { effectiveTo, version }, renewSession: true }))
 }

@@ -48,7 +48,8 @@ export function CalendarPage() {
       <ol className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-7" aria-label={'Work calendar for ' + month + ' BS'}>{calendar.data.days.map((day, index) => {
         const bsDay = ordinal(day.date) - ordinal(range.data!.from) + 1
         const isoDay = (new Date(day.date + 'T00:00:00Z').getUTCDay() + 6) % 7
-        return <li className={'min-w-0 rounded-xl border border-stone-200 bg-white p-4 ' + (index === 0 ? weekStarts[isoDay] : '')} key={day.date}>
+        const dayOff = day.kind === 'Holiday' || day.kind === 'WeeklyOff'
+        return <li className={'min-w-0 rounded-xl border border-stone-200 bg-white p-4 ' + (dayOff ? 'text-red-700 [&_p]:text-red-700 ' : '') + (index === 0 ? weekStarts[isoDay] : '')} key={day.date}>
           <div className="flex items-start justify-between gap-2"><p className="text-lg font-semibold">{bsDay}</p>{metadata.data?.todayAd === day.date && <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-800">Today</span>}</div><p className="mt-1 text-xs text-stone-500">{month + '-' + String(bsDay).padStart(2, '0')} BS · {weekdayNames[isoDay]}</p><h2 className={'mt-4 text-sm font-semibold ' + (day.kind === 'Conflict' ? 'text-red-800' : '')}>{kindLabel[day.kind]}</h2>{day.shiftName && <p className="mt-2 break-words text-xs text-stone-600">{day.shiftName} · {day.timeZoneId}</p>}{day.holidayNames.map((name, offset) => <p className="mt-2 break-words text-xs text-stone-700" key={offset}>{name}</p>)}{day.isPaid !== null && <p className="mt-2 text-xs text-stone-500">{day.isPaid ? 'Paid calendar day' : 'Unpaid calendar day'}</p>}{day.detail && <p className="mt-3 break-words text-xs leading-relaxed text-stone-600">{day.detail}</p>}
         </li>
       })}</ol>{calendar.data.days.length === 0 && <EmptyState>No calendar days returned for this range.</EmptyState>}

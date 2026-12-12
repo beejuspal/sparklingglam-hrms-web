@@ -10,7 +10,7 @@ export function CorrectionsPage() {
   const { data: user } = useCurrentUser()
   const scopes: CorrectionScope[] = []
   if (user?.permissions.includes('attendance.correction.manage')) scopes.push('all')
-  if (user?.permissions.includes('attendance.correction.approve')) scopes.push('assigned')
+  if (user?.permissions.includes('attendance.correction.approve') && user.permissions.includes('attendance.correction.manage')) scopes.push('assigned')
   if (user?.permissions.includes('attendance.correction.create')) scopes.push('own')
   const [filters, setFilters] = useState({ scope: scopes[0] ?? 'own', status: '', page: 1, pageSize: 20 })
   const [status, setStatus] = useState('')
@@ -20,7 +20,7 @@ export function CorrectionsPage() {
     <PageHeader eyebrow="Requests & approvals" title="Attendance corrections" description="A clear view of attendance requests and the decisions they need. Review the details, follow progress and keep every correction accounted for." />
     <nav className="mt-5 flex flex-wrap gap-4 text-sm underline" aria-label="Correction navigation"><Link to="/app/attendance">Attendance</Link>{user?.employeeId && user.permissions.includes('attendance.correction.create') && <Link to="/app/attendance-corrections/new">Request correction</Link>}</nav>
     <form className="auth-panel mt-6 flex flex-wrap items-end gap-5" onSubmit={event => { event.preventDefault(); setFilters(previous => ({ ...previous, status, page: 1 })) }}>
-      <Field label="Correction scope" htmlFor="correction-list-scope"><select id="correction-list-scope" className="text-input" value={filters.scope} onChange={event => setFilters(previous => ({ ...previous, scope: event.target.value as CorrectionScope, page: 1 }))}>{scopes.map(scope => <option value={scope} key={scope}>{scope === 'all' ? 'All requests (HR)' : scope === 'assigned' ? 'Assigned to me' : 'My requests'}</option>)}</select></Field>
+      <Field label="Correction scope" htmlFor="correction-list-scope"><select id="correction-list-scope" className="text-input" value={filters.scope} onChange={event => setFilters(previous => ({ ...previous, scope: event.target.value as CorrectionScope, page: 1 }))}>{scopes.map(scope => <option value={scope} key={scope}>{scope === 'all' ? 'All requests' : scope === 'assigned' ? 'To review' : 'My requests'}</option>)}</select></Field>
       <Field label="Correction status" htmlFor="correction-list-status"><select id="correction-list-status" className="text-input" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{correctionStatuses.map(value => <option value={value} key={value}>{correctionLabel(value)}</option>)}</select></Field>
       <button className="primary-button" type="submit">Filter corrections</button>
       <button className="secondary-button" type="button" onClick={() => { void requests.refetch() }}>Refresh requests</button>

@@ -1,15 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, CalendarCheck, ClipboardCheck, LockKeyhole, Mail, ShieldCheck, Sparkles, Users } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowLeft, ArrowRight, CalendarCheck, ClipboardCheck, Loader2, LockKeyhole, Mail, RotateCw, ShieldCheck, Sparkles, Users } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Navigate, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { ApiError } from '../../services/api-client'
 import { authError, meKey, requestOtp, resendOtp, useCurrentUser, verifyOtp, type OtpChallenge } from './api'
+import { OtpInput, type OtpInputHandle } from './OtpInput'
 
 const emailSchema = z.object({ email: z.string().trim().min(1, 'Enter your work email.').max(320).email('Enter a valid email address.') })
-const codeSchema = z.object({ otp: z.string().regex(/^[0-9]{6}$/, 'Enter all six digits of your code.') })
 
 export function LoginPage() {
   const current = useCurrentUser()
@@ -59,49 +59,69 @@ function EmailForm({ onRequested }: { onRequested: (email: string, challenge: Ot
   </>
 }
 
+/** Shows enough of the address to recognise it: first and last character of the name, full domain. */
+function maskEmail(email: string) {
+  const at = email.lastIndexOf('@')
+  if (at < 1) return email
+  const name = email.slice(0, at)
+  return (name.length <= 2 ? name[0] + '•' : name[0] + '•'.repeat(Math.min(5, name.length - 2)) + name[name.length - 1]) + email.slice(at)
+}
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+
 function CodeForm({ email, initial, onChangeEmail }: { email: string; initial: OtpChallenge; onChangeEmail: () => void }) {
   const client = useQueryClient()
   const navigate = useNavigate()
   const [challenge, setChallenge] = useState(initial)
   const [resendAt, setResendAt] = useState(() => Date.now() + initial.resendAfterSeconds * 1000)
   const [now, setNow] = useState(() => Date.now())
+  const [code, setCode] = useState('')
   const [error, setError] = useState('')
+  const [shake, setShake] = useState(false)
   const [notice, setNotice] = useState('')
+  const [verifying, setVerifying] = useState(false)
   const [resending, setResending] = useState(false)
-  const { register, handleSubmit, setValue, setFocus, formState: { errors, isSubmitting } } = useForm<z.infer<typeof codeSchema>>({ resolver: zodResolver(codeSchema), defaultValues: { otp: '' } })
+  const boxes = useRef<OtpInputHandle>(null)
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer) }, [])
   const remaining = Math.max(0, Math.ceil((resendAt - now) / 1000))
+  const busy = verifying || resending
+  function fail(message: string) {
+    setError(message); setCode(''); setShake(true)
+    window.setTimeout(() => setShake(false), 400)
+    requestAnimationFrame(() => boxes.current?.focus())
+  }
+  async function verify(value: string) {
+    if (busy) return
+    if (!/^[0-9]{6}$/.test(value)) { fail('Enter all six digits of your code.'); return }
+    setError(''); setNotice(''); setVerifying(true)
+    try { const user = await verifyOtp(challenge.challengeId, value); client.setQueryData(meKey, user); navigate('/app', { replace: true }) }
+    catch (failure) { fail(authError(failure)) }
+    finally { setVerifying(false) }
+  }
   return <>
     <h1 id="login-title" className="text-3xl font-semibold tracking-tight">Check your inbox</h1>
-    <p className="mt-3 text-sm leading-relaxed text-stone-600">If this address is registered and active, a six-digit code will be emailed to <span className="font-medium break-all text-stone-800">{email}</span>. Codes expire in {Math.ceil(challenge.expiresInSeconds / 60)} minutes.</p>
-    <p className="mt-3 text-sm leading-relaxed text-stone-600">No code received? Check the address, try resending after the countdown, or contact your administrator.</p>
-    <form className="mt-7" noValidate onSubmit={handleSubmit(async ({ otp }) => {
-      setError('')
-      try { const user = await verifyOtp(challenge.challengeId, otp); client.setQueryData(meKey, user); navigate('/app', { replace: true }) }
-      catch (failure) { setError(authError(failure)) }
-    })}>
-      <label className="field-label" htmlFor="otp">Six-digit code</label>
-      <input className="text-input mt-2 text-center text-2xl tracking-[0.45em]" id="otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus aria-invalid={Boolean(errors.otp)} aria-describedby="otp-help otp-error" {...register('otp')} onPaste={event => {
-        const value = event.clipboardData.getData('text').replace(/\s/g, '')
-        if (/^[0-9]{6}$/.test(value)) { event.preventDefault(); setValue('otp', value, { shouldValidate: true }) }
-      }} />
-      <p id="otp-help" className="mt-2 text-xs text-stone-500">Enter or paste the six digits from your email.</p>
-      <p id="otp-error" className="field-error">{errors.otp?.message}</p>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      <button className="primary-button mt-5 w-full" disabled={isSubmitting || resending} type="submit">{isSubmitting ? 'Verifying…' : 'Verify and sign in'}</button>
+    <p className="mt-3 text-sm leading-relaxed text-stone-600">If this address is registered and active, a six-digit code will be emailed to it. Codes expire in {Math.ceil(challenge.expiresInSeconds / 60)} minutes.</p>
+    <p className="mt-4"><span className="otp-email" title={email}><Mail size={14} aria-hidden="true" /><span aria-label={'Email ' + email}>{maskEmail(email)}</span></span></p>
+    <form className="mt-6" noValidate onSubmit={event => { event.preventDefault(); void verify(code) }}>
+      <p className="field-label" id="otp-label">Enter the six-digit code</p>
+      <OtpInput ref={boxes} value={code} disabled={verifying} invalid={Boolean(error)} shake={shake} describedBy="otp-label otp-help otp-error"
+        onChange={value => { setCode(value); if (error) setError('') }} onComplete={value => { void verify(value) }} />
+      <p id="otp-help" className="mt-3 text-xs text-stone-500">Type or paste the code from your email. It is checked as soon as all six digits are in.</p>
+      <div id="otp-error" aria-live="assertive">{error && <p className="field-error mt-3" role="alert">{error}</p>}</div>
+      <button className="primary-button mt-5 flex w-full items-center justify-center gap-2" disabled={busy} type="submit">{verifying ? <><Loader2 size={16} className="animate-spin" aria-hidden="true" />Verifying…</> : 'Verify and sign in'}</button>
     </form>
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm">
-      <button className="inline-flex items-center gap-1 text-stone-600 underline underline-offset-4" type="button" disabled={isSubmitting || resending} onClick={onChangeEmail}><ArrowLeft size={14} aria-hidden="true" />Change email</button>
-      <button className="font-medium text-emerald-900 underline underline-offset-4" type="button" disabled={remaining > 0 || isSubmitting || resending} onClick={async () => {
+    <div className="otp-meta">
+      <button className="inline-flex items-center gap-1 text-stone-600 underline underline-offset-4" type="button" disabled={busy} onClick={onChangeEmail}><ArrowLeft size={14} aria-hidden="true" />Change email</button>
+      <button className="inline-flex items-center gap-1 font-medium text-emerald-900 underline underline-offset-4 disabled:text-stone-500 disabled:no-underline" type="button" disabled={remaining > 0 || busy} onClick={async () => {
         setError(''); setNotice(''); setResending(true)
         try {
-          const next = await resendOtp(challenge.challengeId); setChallenge(next); setResendAt(Date.now() + next.resendAfterSeconds * 1000); setNow(Date.now()); setValue('otp', ''); setFocus('otp'); setNotice('A new code has been requested. Use the latest email.')
+          const next = await resendOtp(challenge.challengeId); setChallenge(next); setResendAt(Date.now() + next.resendAfterSeconds * 1000); setNow(Date.now()); setCode(''); boxes.current?.focus(); setNotice('A new code has been requested. Use the latest email.')
         } catch (failure) {
           setError(authError(failure))
           if (failure instanceof ApiError && failure.retryAfterSeconds) { setResendAt(Date.now() + failure.retryAfterSeconds * 1000); setNow(Date.now()) }
         } finally { setResending(false) }
-      }}>{resending ? 'Requesting…' : remaining > 0 ? `Resend in ${remaining}s` : 'Resend code'}</button>
+      }}><RotateCw size={13} aria-hidden="true" />{resending ? 'Requesting…' : remaining > 0 ? `Resend in ${clock(remaining)}` : 'Resend code'}</button>
     </div>
+    <p className="mt-4 text-xs leading-relaxed text-stone-500">No code? Check the address and your spam folder, resend after the countdown, or contact your administrator.</p>
     {notice && <p className="mt-4 text-sm text-emerald-800" role="status">{notice}</p>}
   </>
 }

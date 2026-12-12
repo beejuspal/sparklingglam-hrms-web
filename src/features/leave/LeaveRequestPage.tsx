@@ -21,7 +21,9 @@ export function LeaveRequestPage() {
   if (query.isError) return <section className="auth-panel"><PeopleError error={query.error} /><button className="secondary-button mt-4" onClick={() => { void query.refetch() }}>Reload request</button></section>
   const { request, days, history } = query.data
   const own = user?.employeeId === request.employeeId
-  const canDecide = request.status === 'Pending' && !own && !!user?.permissions.includes('leave.request.approve')
+  const isAdmin = !own && !!user?.permissions.includes('leave.request.approve') && user.permissions.includes('leave.request.manage')
+  const canDecide = request.status === 'Pending' && isAdmin
+  const canCancelApproved = request.status === 'Approved' && isAdmin
   const canCancel = request.status === 'Pending' && own && !!user?.permissions.includes('leave.request.create')
   async function saved(message: string) { await client.invalidateQueries({ queryKey: leaveKey }); setNotice(message) }
   return <>
@@ -37,6 +39,7 @@ export function LeaveRequestPage() {
     <details className="auth-panel mt-6"><summary className="cursor-pointer font-semibold">Requested dates</summary><ul className="mt-4 space-y-3">{days.map(day => <li className="text-sm" key={day.date}><BsDate value={day.date} /> · {day.dayPart} · {leaveUnits(day.requestedUnits)} requested day(s){day.workingUnits !== null && <> · {leaveUnits(day.workingUnits)} working day(s)</>}</li>)}</ul></details>
     {canDecide && <DecisionForm key={request.version} request={request} onSaved={saved} />}
     {canCancel && <CancelForm key={request.version} request={request} onSaved={saved} />}
+    {canCancelApproved && <CancelApprovedForm key={request.version} request={request} onSaved={saved} />}
     {user?.permissions.includes('leave.request.manage') && <DeliveryPanel request={request} />}
     <section className="auth-panel mt-6" aria-labelledby="leave-history-title"><h2 id="leave-history-title" className="text-xl font-semibold">Request history</h2><ol className="mt-5 space-y-4">{history.map(entry => <li className="border-l-2 border-stone-200 pl-4" key={entry.id}><p className="font-medium">{leaveLabel(entry.action)}</p><p className="mt-1 text-xs text-stone-500">{new Date(entry.createdAtUtc).toLocaleString()} · {entry.actorUserId === user?.id ? 'You' : 'Authorized account'}</p>{entry.remarks && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{entry.remarks}</p>}</li>)}</ol>{history.length === 0 && <p className="mt-4 text-sm">No history entries available.</p>}</section>
   </>
@@ -53,6 +56,12 @@ function CancelForm({ request, onSaved }: { request: LeaveRequest; onSaved: (mes
   const [remarks, setRemarks] = useState('')
   const mutation = useMutation({ retry: false, mutationFn: () => decideRequest(request.id, 'cancel', { version: request.version, remarks: remarks.trim() || null }), onSuccess: () => onSaved('Pending request cancelled.') })
   return <form className="auth-panel mt-6" onSubmit={event => { event.preventDefault(); mutation.mutate() }}><fieldset disabled={mutation.isPending} className="min-w-0 space-y-4"><legend className="text-xl font-semibold">Cancel your pending request</legend><Field label="Cancellation remarks (optional)" htmlFor="leave-cancel-remarks"><textarea id="leave-cancel-remarks" className="text-input" rows={3} maxLength={2000} value={remarks} onChange={event => setRemarks(event.target.value)} /></Field>{mutation.isError && <PeopleError error={mutation.error} />}<button className="secondary-button" type="submit">{mutation.isPending ? 'Cancelling request…' : 'Cancel pending request'}</button></fieldset></form>
+}
+
+function CancelApprovedForm({ request, onSaved }: { request: LeaveRequest; onSaved: (message: string) => Promise<void> }) {
+  const [remarks, setRemarks] = useState('')
+  const mutation = useMutation({ retry: false, mutationFn: () => decideRequest(request.id, 'cancel', { version: request.version, remarks: remarks.trim() }), onSuccess: () => onSaved('Approved leave cancelled. The days are back in the balance.') })
+  return <form className="auth-panel mt-6" onSubmit={event => { event.preventDefault(); mutation.mutate() }}><fieldset disabled={mutation.isPending} className="min-w-0 space-y-4"><legend className="text-xl font-semibold">Cancel approved leave</legend><p className="text-sm text-stone-600">The days go back to the employee’s balance. Any of these days without attendance will then count as absent. This cannot be undone.</p><Field label="Reason for cancelling" htmlFor="leave-approved-cancel-remarks"><textarea id="leave-approved-cancel-remarks" className="text-input" rows={3} required maxLength={2000} value={remarks} onChange={event => setRemarks(event.target.value)} /></Field>{mutation.isError && <PeopleError error={mutation.error} />}<button className="secondary-button" type="submit" disabled={!remarks.trim()}>{mutation.isPending ? 'Cancelling leave…' : 'Cancel approved leave'}</button></fieldset></form>
 }
 
 function DeliveryPanel({ request }: { request: LeaveRequest }) {

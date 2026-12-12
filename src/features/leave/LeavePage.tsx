@@ -26,7 +26,7 @@ export function LeavePage() {
   const balances = useQuery({ queryKey: [...leaveKey, 'balances'], queryFn: ({ signal }) => getMyBalances(signal), enabled: !!user?.employeeId && scopes.includes('own') })
   if (!scopes.length) return <NoAccess />
   return <>
-    <PageHeader eyebrow="Time away" title="Leave requests" description="Request time away and follow the manager or HR decision." actions={user?.employeeId && permissions.includes('leave.request.create') ? <Link className="primary-button" to="/app/leave/new">Request leave</Link> : undefined} />
+    <PageHeader eyebrow="Time away" title="Leave requests" description="Request time away and follow the administrator’s decision." actions={user?.employeeId && permissions.includes('leave.request.create') ? <Link className="primary-button" to="/app/leave/new">Request leave</Link> : undefined} />
     {user?.employeeId && scopes.includes('own') && <div className="auth-panel mt-6"><LeaveBalances balances={balances.data} isLoading={balances.isLoading} error={balances.error} /></div>}
     {permissions.includes('leave.manage') && <LeaveAllowanceSection />}
     <p className="info-note mt-6">Rejected dates remain normal working dates. Attendance follows actual check-in and checkout; a rejection does not automatically create absence or unpaid leave.</p>

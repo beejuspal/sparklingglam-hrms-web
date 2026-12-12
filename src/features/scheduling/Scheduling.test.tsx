@@ -113,7 +113,7 @@ describe('work calendar', () => {
     expect(screen.getAllByRole('checkbox').filter(input => (input as HTMLInputElement).checked)).toHaveLength(1)
     expect(screen.getByLabelText('Monday')).not.toBeChecked()
     expect(screen.getByLabelText('Saturday')).not.toBeChecked()
-    expect(screen.getByLabelText('Minimum full day (minutes)')).toHaveValue('')
+    expect(screen.queryByLabelText('Minimum full day (minutes)')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Optional holidays per leave period')).toHaveValue('')
   })
 })

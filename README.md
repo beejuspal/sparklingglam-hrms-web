@@ -18,9 +18,8 @@ Vite proxies `/api` and `/health` to the HTTPS API, preserving the browser Origi
 ## Structure and decisions
 
 - `src/app/providers` creates the QueryClient once per application instance and mounts the render error boundary.
-- `src/app/router` owns `/login`, protected `/app` and `/sessions`, permission-aware `/app/access`, `/foundation` and the safe not-found page.
+- `src/app/router` owns `/login`, protected `/app` and `/sessions`, and the safe not-found page.
 - `src/features/auth` owns validated auth contracts, email/code forms, session restoration, account/session UI and identity/activity events.
-- `src/features/foundation` owns the status contract, query and status UI.
 - `src/services/api-client.ts` sends credentials and in-memory CSRF tokens, uses bounded requests/cancellation, and returns safe status-based errors rather than raw server diagnostics. Unsafe auth requests require CSRF, including OTP request/verify, refresh and logout.
 - `src/components/shared` and `src/styles` hold cross-cutting presentation.
 - `tests` configures MSW and Playwright; feature-specific behavior tests stay beside their code.
@@ -50,7 +49,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Vitest/React Testing Library/MSW cover forms/paste/leading zeroes, generic errors, resend cooldown, protected routes, session revocation/cache clearing, CSRF identity changes and refresh races/failures. Playwright exercises sign-in/session navigation, mobile/keyboard behavior and the foundation against mocked responses. Its explicit `--mode testing` dev server uses HTTP only for those mocks; it is not the real authentication configuration. These mocks do **not** prove real SQL, SMTP, JWT cookies or CSRF enforcement. Real verification must use the HTTPS frontend/API and configured worker/provider.
+Vitest/React Testing Library/MSW cover forms/paste/leading zeroes, generic errors, resend cooldown, protected routes, session revocation/cache clearing, CSRF identity changes and refresh races/failures. Playwright exercises sign-in/session navigation and mobile/keyboard behavior against mocked responses. Its explicit `--mode testing` dev server uses HTTP only for those mocks; it is not the real authentication configuration. These mocks do **not** prove real SQL, SMTP, JWT cookies or CSRF enforcement. Real verification must use the HTTPS frontend/API and configured worker/provider.
 
 Manual checks: open `/app` anonymously and verify redirection to sign-in; request a code for a provisioned email and verify its delivery; paste a code beginning with zero; check the cooldown/change-email/invalid-code paths; inspect secure HTTP-only cookies; reload to restore the session; use two tabs; end another session and sign out of all devices. Confirm private routes are unavailable afterward and no token appears in web storage. Test mobile width, keyboard focus and unknown routes. Actual executed results are recorded in the workspace Phase 3 report.
 
