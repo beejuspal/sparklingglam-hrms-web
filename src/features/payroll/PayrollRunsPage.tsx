@@ -7,6 +7,7 @@ import { Field, NoAccess, PeopleError } from '../people/shared'
 import { getCalendarMetadata } from '../scheduling/api'
 import { bsMonthNames, createRun, fiscalYearLabel, getRuns, monthLabel, money, payrollKey } from './api'
 import { PayrollSettingsSection } from './PayrollSettings'
+import { GoLiveSection } from './GoLiveSection'
 
 export function PayrollRunsPage() {
   const { data: user } = useCurrentUser()
@@ -24,6 +25,7 @@ export function PayrollRunsPage() {
     {runs.isLoading && <p className="mt-5" role="status">Loading payroll runs…</p>}{runs.isError && <PeopleError error={runs.error} />}
     {runs.data?.length === 0 && <EmptyState>No payroll runs yet.</EmptyState>}
     <ul className="sheet mt-6">{runs.data?.map(run => <li className="auth-panel flex flex-wrap items-center justify-between gap-3" key={run.id}><div className="min-w-0"><h2 className="text-base font-semibold">{monthLabel(run.bsYear, run.bsMonth)}</h2><p className="mt-1 text-sm text-stone-600">FY {fiscalYearLabel(run.fiscalYear)} · {run.employeeCount} employee(s) · Gross {money(run.totalGross)} · Net {money(run.totalNet)}</p></div><div className="flex flex-wrap items-center gap-4"><StatusBadge value={run.status}>{run.status}</StatusBadge><Link className="secondary-button" to={'/app/payroll/runs/' + run.id}>Open run</Link></div></li>)}</ul>
+    {canManage && <GoLiveSection />}
     {canManage && fiscalYear && <PayrollSettingsSection key={fiscalYear} initialFiscalYear={fiscalYear} />}
   </>
 }

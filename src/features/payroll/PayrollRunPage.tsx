@@ -6,7 +6,7 @@ import { useCurrentUser } from '../auth/api'
 import { Field, NoAccess, PeopleError } from '../people/shared'
 import { BsDate } from '../scheduling/BsDateField'
 import { downloadApiFile } from '../../services/download'
-import { getRun, money, monthLabel, payrollKey, recalculateRun, setFestival, transitionRun, type PayrollLine, type PayrollRun, type RunTransition } from './api'
+import { getRun, money, monthLabel, payrollKey, adjustPaidDays, recalculateRun, setFestival, transitionRun, type PayrollLine, type PayrollRun, type RunTransition } from './api'
 
 export function PayrollRunPage() {
   const { id = '' } = useParams()
@@ -32,7 +32,7 @@ export function PayrollRunPage() {
     <div className="auth-panel relative mt-6 overflow-x-auto"><table className="w-full text-left text-sm [&_td]:px-3 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2">
       <thead><tr><th scope="col">Employee</th><th scope="col">Paid days</th><th scope="col">Gross</th><th scope="col">SSF</th><th scope="col">TDS</th><th scope="col">Other deductions</th><th scope="col">Net</th><th scope="col">Festival allowance</th><th scope="col"><span className="sr-only">Payslip</span></th></tr></thead>
       <tbody>{lines.map(line => <tr key={line.id} className="align-top"><th scope="row" className="font-medium">{line.employeeName} <span className="text-stone-500">{line.employeeCode}</span>{line.warnings.map((warning, index) => <p key={index} className="mt-1 text-xs font-normal text-amber-800">{warning}</p>)}</th>
-        <td>{line.paidDays} / {run.monthDays}</td><td>{money(line.gross)}</td><td>{money(line.ssfEmployee)}</td><td>{money(line.tds)}</td><td>{money(line.cit + line.otherDeductions)}</td><td className="font-semibold">{money(line.net)}</td>
+        <td>{line.paidDays} / {run.monthDays}{!!line.adjustmentDays && <p className="text-xs text-amber-800">Adjusted {line.adjustmentDays > 0 ? '+' : ''}{line.adjustmentDays}</p>}{draft && canManage && <PaidDaysAdjustment run={run} line={line} />}</td><td>{money(line.gross)}</td><td>{money(line.ssfEmployee)}</td><td>{money(line.tds)}</td><td>{money(line.cit + line.otherDeductions)}</td><td className="font-semibold">{money(line.net)}</td>
         <td>{draft && canManage ? <FestivalToggle run={run} line={line} /> : line.festival > 0 ? money(line.festival) : '—'}</td>
         <td><Link className="underline" to={'/app/payslips/' + line.id}>Payslip</Link></td></tr>)}</tbody>
     </table></div>
@@ -61,6 +61,26 @@ function RunActions({ run, canManage, canApprove, isSubmitter }: { run: PayrollR
     {run.status === 'Submitted' && canApprove && !isSubmitter && <div className="flex flex-wrap items-end gap-3"><Field label="Reason for sending back" htmlFor="run-remarks"><input id="run-remarks" className="text-input" maxLength={2000} value={remarks} onChange={event => setRemarks(event.target.value)} /></Field><button className="secondary-button" type="button" disabled={busy || !remarks.trim()} onClick={() => move.mutate('reject')}>Send back to draft</button></div>}
     {recalc.isError && <PeopleError error={recalc.error} />}{move.isError && <PeopleError error={move.error} />}
   </div>
+}
+
+function PaidDaysAdjustment({ run, line }: { run: PayrollRun; line: PayrollLine }) {
+  const client = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [days, setDays] = useState(String(line.adjustmentDays ?? 0))
+  const [reason, setReason] = useState(line.adjustmentReason ?? '')
+  const number = Number(days)
+  const valid = days.trim() !== '' && Number.isFinite(number) && number >= -31 && number <= 31 && number * 2 === Math.round(number * 2) && (number === 0 || reason.trim().length > 0)
+  const save = useMutation({ retry: false, mutationFn: () => adjustPaidDays(run.id, line.employeeId, { version: run.version, days: number, reason: number === 0 ? null : reason.trim() }),
+    onSuccess: async detail => { client.setQueryData([...payrollKey, 'run', run.id], detail); await client.invalidateQueries({ queryKey: [...payrollKey, 'runs'] }); setOpen(false) } })
+  if (!open) return <button type="button" className="mt-1 block text-xs underline" onClick={() => setOpen(true)}>Adjust paid days<span className="sr-only"> for {line.employeeName}</span></button>
+  return <form className="mt-2 space-y-2 whitespace-normal" onSubmit={event => { event.preventDefault(); if (valid) save.mutate() }}>
+    <label className="block text-xs" htmlFor={'adj-days-' + line.employeeId}>Days to add or remove (for example 12 or -2.5)</label>
+    <input id={'adj-days-' + line.employeeId} className="text-input w-28" inputMode="decimal" value={days} onChange={event => setDays(event.target.value)} />
+    <label className="block text-xs" htmlFor={'adj-reason-' + line.employeeId}>Reason (required)</label>
+    <input id={'adj-reason-' + line.employeeId} className="text-input w-56" maxLength={500} value={reason} onChange={event => setReason(event.target.value)} />
+    <div className="flex gap-2"><button className="primary-button" type="submit" disabled={!valid || save.isPending}>Save adjustment</button><button className="secondary-button" type="button" onClick={() => setOpen(false)}>Cancel</button></div>
+    {!valid && <p className="field-error">Use whole or half days from -31 to 31 and give a reason. Enter 0 to remove it.</p>}{save.isError && <PeopleError error={save.error} />}
+  </form>
 }
 
 function FestivalToggle({ run, line }: { run: PayrollRun; line: PayrollLine }) {
