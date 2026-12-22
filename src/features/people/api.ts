@@ -10,6 +10,7 @@ export const employeeSchema = z.object({
   joiningDate: z.string(), leavingDate: z.string().nullable(), status: z.enum(['Active', 'Inactive', 'Resigned']), version: z.string(),
   emergencyContact: z.object({ name: z.string(), relationship: z.string(), phone: z.string() }).nullable().optional(), photoFileObjectId: z.string().nullable().optional(),
   signInDeactivated: z.boolean().optional(),
+  payment: z.object({ panNumber: z.string().nullable(), ssfNumber: z.string().nullable(), bankName: z.string().nullable(), bankAccountName: z.string().nullable(), bankAccountNumber: z.string().nullable() }).nullable().optional(),
 })
 export type Employee = z.infer<typeof employeeSchema>
 export type EmployeeScope = 'all' | 'team' | 'own'

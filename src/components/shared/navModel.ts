@@ -1,4 +1,4 @@
-import { Banknote, Briefcase, Building2, CalendarCheck, CalendarDays, Clock3, ClipboardCheck, FileText, LayoutDashboard, Monitor, ReceiptText, ShieldCheck, UserCog, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { Banknote, Briefcase, Building2, CalendarCheck, CalendarDays, Clock3, ClipboardCheck, FileText, History, LayoutDashboard, Monitor, ReceiptText, ShieldCheck, UserCog, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
 
 /** Permission flags the layout computes from the signed-in user. The API stays authoritative; these only hide navigation. */
 export type NavAccess = {
@@ -30,6 +30,7 @@ export function navGroups(access: NavAccess): NavGroup[] {
     ] },
     { id: 'admin', label: 'Administration', icon: ShieldCheck, items: [
       { to: '/app/users', label: 'Users', icon: UserCog, show: access.users },
+      { to: '/app/audit', label: 'Activity log', icon: History, show: access.users },
     ] },
     { id: 'account', label: 'Account', icon: UserRound, items: [{ to: '/sessions', label: 'Active sessions', icon: Monitor, show: true }] },
   ].map(group => ({ ...group, items: group.items.filter(item => item.show) })).filter(group => group.items.length > 0)

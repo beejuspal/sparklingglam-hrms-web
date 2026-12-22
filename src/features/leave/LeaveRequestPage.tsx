@@ -29,6 +29,7 @@ export function LeaveRequestPage() {
   return <>
     <PageHeader eyebrow="Time away" title="Leave request" description="Review the requested dates, reason and recorded decision." back={{ to: '/app/leave', label: 'Back to leave requests' }} actions={<button className="secondary-button" disabled={query.isFetching} onClick={() => { void query.refetch(); setNotice('') }}>Reload latest request</button>} />
     {notice && <p className="info-note mt-5" role="status">{notice}</p>}
+    <div className="sheet mt-6">
     {!own && <section className="auth-panel mt-6" aria-labelledby="leave-employee-title"><p className="eyebrow">Viewing leave for</p><h2 id="leave-employee-title" className="mt-2 text-xl font-semibold">{request.employeeName}</h2><p className="mt-2 text-sm text-stone-600">Employee code · {request.employeeCode}</p></section>}
     <section className="auth-panel mt-6" aria-labelledby="leave-request-summary"><div className="flex flex-wrap items-start justify-between gap-4"><div><h2 id="leave-request-summary" className="text-xl font-semibold"><BsDate value={request.startDate} />{request.endDate !== request.startDate && <> → <BsDate value={request.endDate} /></>}</h2><p className="mt-3 text-sm">{request.dayPart === 'Full' ? 'Full day(s)' : request.dayPart + ' half day'} · {leaveUnits(request.requestedDays)} requested day(s)</p><p className="mt-2 text-sm text-stone-600">{request.workingDays === null ? 'Working-day count unavailable; calendar setup is not required to submit.' : leaveUnits(request.workingDays) + ' configured working day(s)'}</p></div><StatusBadge value={request.status}>{leaveLabel(request.status)}</StatusBadge></div>
       <h3 className="mt-6 font-semibold">Reason for leave</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-700">{request.reason}</p>{request.remarks && <><h3 className="mt-5 font-semibold">Decision remarks</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm">{request.remarks}</p></>}
@@ -42,6 +43,7 @@ export function LeaveRequestPage() {
     {canCancelApproved && <CancelApprovedForm key={request.version} request={request} onSaved={saved} />}
     {user?.permissions.includes('leave.request.manage') && <DeliveryPanel request={request} />}
     <section className="auth-panel mt-6" aria-labelledby="leave-history-title"><h2 id="leave-history-title" className="text-xl font-semibold">Request history</h2><ol className="mt-5 space-y-4">{history.map(entry => <li className="border-l-2 border-stone-200 pl-4" key={entry.id}><p className="font-medium">{leaveLabel(entry.action)}</p><p className="mt-1 text-xs text-stone-500">{new Date(entry.createdAtUtc).toLocaleString()} · {entry.actorUserId === user?.id ? 'You' : 'Authorized account'}</p>{entry.remarks && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{entry.remarks}</p>}</li>)}</ol>{history.length === 0 && <p className="mt-4 text-sm">No history entries available.</p>}</section>
+    </div>
   </>
 }
 

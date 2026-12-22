@@ -23,7 +23,7 @@ export function PayrollRunsPage() {
     {canManage && todayYear && todayMonth && <NewRunForm key={today.data?.todayBs} year={todayYear} month={todayMonth} />}
     {runs.isLoading && <p className="mt-5" role="status">Loading payroll runs…</p>}{runs.isError && <PeopleError error={runs.error} />}
     {runs.data?.length === 0 && <EmptyState>No payroll runs yet.</EmptyState>}
-    <ul className="mt-6 space-y-4">{runs.data?.map(run => <li className="auth-panel" key={run.id}><div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-lg font-semibold">{monthLabel(run.bsYear, run.bsMonth)}</h2><p className="mt-2 text-sm text-stone-600">FY {fiscalYearLabel(run.fiscalYear)} · {run.employeeCount} employee(s) · Gross {money(run.totalGross)} · Net {money(run.totalNet)}</p></div><StatusBadge value={run.status}>{run.status}</StatusBadge></div><Link className="secondary-button mt-4 inline-flex" to={'/app/payroll/runs/' + run.id}>Open run</Link></li>)}</ul>
+    <ul className="sheet mt-6">{runs.data?.map(run => <li className="auth-panel flex flex-wrap items-center justify-between gap-3" key={run.id}><div className="min-w-0"><h2 className="text-base font-semibold">{monthLabel(run.bsYear, run.bsMonth)}</h2><p className="mt-1 text-sm text-stone-600">FY {fiscalYearLabel(run.fiscalYear)} · {run.employeeCount} employee(s) · Gross {money(run.totalGross)} · Net {money(run.totalNet)}</p></div><div className="flex flex-wrap items-center gap-4"><StatusBadge value={run.status}>{run.status}</StatusBadge><Link className="secondary-button" to={'/app/payroll/runs/' + run.id}>Open run</Link></div></li>)}</ul>
     {canManage && fiscalYear && <PayrollSettingsSection key={fiscalYear} initialFiscalYear={fiscalYear} />}
   </>
 }
@@ -36,7 +36,7 @@ function NewRunForm({ year: initialYear, month: initialMonth }: { year: number; 
   const create = useMutation({ retry: false, mutationFn: () => createRun({ bsYear: Number(year), bsMonth: Number(month) }), onSuccess: async detail => { await client.invalidateQueries({ queryKey: payrollKey }); navigate('/app/payroll/runs/' + detail.run.id) } })
   const valid = /^\d{4}$/.test(year)
   const future = valid && Number(year) * 12 + Number(month) > initialYear * 12 + initialMonth
-  return <form className="auth-panel mt-6 flex flex-wrap items-end gap-4" onSubmit={event => { event.preventDefault(); if (valid && !future) create.mutate() }}>
+  return <form className="mt-6 flex flex-wrap items-end gap-4" onSubmit={event => { event.preventDefault(); if (valid && !future) create.mutate() }}>
     <Field label="BS year" htmlFor="run-year"><input id="run-year" className="text-input w-28" inputMode="numeric" value={year} onChange={event => { setYear(event.target.value); create.reset() }} /></Field>
     <Field label="BS month" htmlFor="run-month"><select id="run-month" className="text-input" value={month} onChange={event => { setMonth(event.target.value); create.reset() }}>{bsMonthNames.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}</select></Field>
     <button className="primary-button" type="submit" disabled={!valid || future || create.isPending}>{create.isPending ? 'Calculating payroll…' : 'Create draft run'}</button>

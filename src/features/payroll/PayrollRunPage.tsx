@@ -5,6 +5,7 @@ import { PageHeader, StatusBadge } from '../../components/shared/WorkspaceUI'
 import { useCurrentUser } from '../auth/api'
 import { Field, NoAccess, PeopleError } from '../people/shared'
 import { BsDate } from '../scheduling/BsDateField'
+import { downloadApiFile } from '../../services/download'
 import { getRun, money, monthLabel, payrollKey, recalculateRun, setFestival, transitionRun, type PayrollLine, type PayrollRun, type RunTransition } from './api'
 
 export function PayrollRunPage() {
@@ -20,14 +21,15 @@ export function PayrollRunPage() {
   const { run, lines, history } = query.data
   const draft = run.status === 'Draft'
   return <>
-    <PageHeader eyebrow="Payroll run" title={monthLabel(run.bsYear, run.bsMonth)} description={`${run.monthDays} days · ${lines.length} employee(s)`} back={{ to: '/app/payroll', label: 'Back to payroll runs' }} actions={<StatusBadge value={run.status}>{run.status}</StatusBadge>} />
+    <PageHeader eyebrow="Payroll run" title={monthLabel(run.bsYear, run.bsMonth)} description={`${run.monthDays} days · ${lines.length} employee(s)`} back={{ to: '/app/payroll', label: 'Back to payroll runs' }} actions={<><StatusBadge value={run.status}>{run.status}</StatusBadge><button className="secondary-button" type="button" onClick={() => { void downloadApiFile('/api/v1/payroll/runs/' + encodeURIComponent(run.id) + '/export', 'payroll-' + run.bsYear + '-' + String(run.bsMonth).padStart(2, '0') + '.csv') }}>Download CSV</button></>} />
+    <div className="sheet mt-6">
     <section className="auth-panel mt-6"><p><BsDate value={run.fromDate} /> → <BsDate value={run.toDate} /></p>
       <p className="mt-2 font-semibold">Gross {money(run.totalGross)} · Net {money(run.totalNet)}</p>
       {run.warnings.map((warning, index) => <p key={index} className="info-note mt-3">{warning}</p>)}
       {run.status === 'Approved' && <p className="mt-3 text-sm text-stone-600">Approved and locked. Leave approvals and attendance corrections for these dates are refused. Employees can now see their payslips.</p>}
       <RunActions run={run} canManage={canManage} canApprove={canApprove} isSubmitter={run.submittedByUserId === user?.id} />
     </section>
-    <div className="auth-panel mt-6 overflow-x-auto"><table className="w-full text-left text-sm">
+    <div className="auth-panel relative mt-6 overflow-x-auto"><table className="w-full text-left text-sm [&_td]:px-3 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2">
       <thead><tr><th scope="col">Employee</th><th scope="col">Paid days</th><th scope="col">Gross</th><th scope="col">SSF</th><th scope="col">TDS</th><th scope="col">Other deductions</th><th scope="col">Net</th><th scope="col">Festival allowance</th><th scope="col"><span className="sr-only">Payslip</span></th></tr></thead>
       <tbody>{lines.map(line => <tr key={line.id} className="align-top"><th scope="row" className="font-medium">{line.employeeName} <span className="text-stone-500">{line.employeeCode}</span>{line.warnings.map((warning, index) => <p key={index} className="mt-1 text-xs font-normal text-amber-800">{warning}</p>)}</th>
         <td>{line.paidDays} / {run.monthDays}</td><td>{money(line.gross)}</td><td>{money(line.ssfEmployee)}</td><td>{money(line.tds)}</td><td>{money(line.cit + line.otherDeductions)}</td><td className="font-semibold">{money(line.net)}</td>
@@ -35,6 +37,7 @@ export function PayrollRunPage() {
         <td><Link className="underline" to={'/app/payslips/' + line.id}>Payslip</Link></td></tr>)}</tbody>
     </table></div>
     <section className="auth-panel mt-6"><h2 className="font-semibold">History</h2><ul className="mt-3 space-y-1 text-sm">{history.map((item, index) => <li key={index}>{new Date(item.createdAtUtc).toLocaleString()} · {item.action}{item.remarks ? ' — ' + item.remarks : ''}</li>)}</ul></section>
+    </div>
   </>
 }
 

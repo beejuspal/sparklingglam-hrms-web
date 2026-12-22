@@ -32,7 +32,7 @@ export function SalaryPage() {
     <PageHeader eyebrow="Payroll" title="Salaries" description="Set each employee's monthly salary. A new revision starts on its effective date; earlier revisions are kept for history." />
     {employees.isLoading && <p className="mt-5" role="status">Loading employees…</p>}{employees.isError && <PeopleError error={employees.error} />}
     {employees.data?.length === 0 && <EmptyState>No employees yet.</EmptyState>}
-    {!!employees.data?.length && <div className="auth-panel mt-6 overflow-x-auto"><table className="w-full text-left text-sm">
+    {!!employees.data?.length && <div className="auth-panel relative mt-6 overflow-x-auto"><table className="w-full text-left text-sm [&_td]:px-3 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2">
       <thead><tr><th scope="col">Employee</th><th scope="col">Status</th><th scope="col">Basic / month</th><th scope="col">SSF</th><th scope="col">Since</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>{employees.data.map(row => <tr key={row.employeeId}><th scope="row" className="font-medium">{row.employeeName} <span className="text-stone-500">{row.employeeCode}</span></th><td>{row.status}</td><td>{row.current ? money(row.current.basicMonthly) : 'Not set'}</td><td>{row.current ? (row.current.ssfEnrolled ? 'Enrolled' : 'No') : '—'}</td><td>{row.current ? <BsDate value={row.current.effectiveFrom} /> : '—'}</td>
         <td><button className="secondary-button" type="button" onClick={() => setSelected(row)}>{row.current ? 'Revise salary' : 'Set salary'}</button></td></tr>)}</tbody>

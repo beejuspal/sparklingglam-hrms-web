@@ -71,6 +71,22 @@ describe('employee management', () => {
     expect(await screen.findByText('Enter an employee code.')).toBeInTheDocument()
     expect(creates).toBe(0)
   })
+  it('rejects a bad PAN, then sends the tax and bank details with the profile', async () => {
+    let body: { payment?: Record<string, string | null> } | undefined
+    server.use(http.get('*/api/v1/people/employees/:id', () => HttpResponse.json(employee)), http.get('*/api/v1/people/employees/:id/assignments', () => HttpResponse.json({ employment: [], managers: [] })), http.post('*/api/v1/people/employees/:id', async ({ request }) => { body = await request.json() as typeof body; return HttpResponse.json(employee) }))
+    page('/app/employees/employee-1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit employee' }))
+    await userEvent.type(screen.getByLabelText('PAN'), '12AB')
+    await userEvent.click(screen.getByRole('button', { name: 'Save employee' }))
+    expect(await screen.findByText('PAN is 9 digits.')).toBeInTheDocument()
+    expect(body).toBeUndefined()
+    await userEvent.clear(screen.getByLabelText('PAN'))
+    await userEvent.type(screen.getByLabelText('PAN'), '123456789')
+    await userEvent.type(screen.getByLabelText('Bank name'), 'Nepal Bank')
+    await userEvent.type(screen.getByLabelText('Account number'), '00AB12')
+    await userEvent.click(screen.getByRole('button', { name: 'Save employee' }))
+    await waitFor(() => expect(body?.payment).toEqual({ panNumber: '123456789', ssfNumber: null, bankName: 'Nepal Bank', bankAccountName: null, bankAccountNumber: '00AB12' }))
+  })
   it('keeps an edit open and explains a stale rowversion conflict', async () => {
     server.use(http.get('*/api/v1/people/employees/:id', () => HttpResponse.json(employee)), http.get('*/api/v1/people/employees/:id/assignments', () => HttpResponse.json({ employment: [], managers: [] })), http.post('*/api/v1/people/employees/:id', () => HttpResponse.json({ title: 'The record was updated by another request.', code: 'concurrency_conflict' }, { status: 409, headers: { 'content-type': 'application/problem+json' } })))
     page('/app/employees/employee-1')

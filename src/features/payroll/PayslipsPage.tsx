@@ -15,7 +15,7 @@ export function PayslipsPage() {
     <PageHeader eyebrow="Payroll" title="My payslips" description="Payslips appear here once payroll for the month is approved." />
     {slips.isLoading && <p className="mt-5" role="status">Loading payslips…</p>}{slips.isError && <PeopleError error={slips.error} />}
     {slips.data?.length === 0 && <EmptyState>No approved payslips yet.</EmptyState>}
-    <ul className="mt-6 space-y-4">{slips.data?.map(slip => <li className="auth-panel flex flex-wrap items-center justify-between gap-4" key={slip.lineId}><div><h2 className="text-lg font-semibold">{monthLabel(slip.bsYear, slip.bsMonth)}</h2><p className="mt-1 text-sm text-stone-600">Gross {money(slip.gross)} · Deductions {money(slip.totalDeductions)} · Net {money(slip.net)}</p></div><Link className="secondary-button" to={'/app/payslips/' + slip.lineId}>View payslip</Link></li>)}</ul>
+    <ul className="sheet mt-6">{slips.data?.map(slip => <li className="auth-panel flex flex-wrap items-center justify-between gap-4" key={slip.lineId}><div><h2 className="text-lg font-semibold">{monthLabel(slip.bsYear, slip.bsMonth)}</h2><p className="mt-1 text-sm text-stone-600">Gross {money(slip.gross)} · Deductions {money(slip.totalDeductions)} · Net {money(slip.net)}</p></div><Link className="secondary-button" to={'/app/payslips/' + slip.lineId}>View payslip</Link></li>)}</ul>
   </>
 }
 

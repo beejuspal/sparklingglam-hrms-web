@@ -82,6 +82,7 @@ export function EmployeeDetailPage() {
           </>
         }
       />
+      <div className="sheet mt-6">
       {editing ? (
         <EmployeeForm
           key={employee.version}
@@ -118,6 +119,16 @@ export function EmployeeDetailPage() {
               </div>
             ))}
           </dl>
+          {employee.payment && (employee.payment.panNumber || employee.payment.ssfNumber || employee.payment.bankName || employee.payment.bankAccountNumber) && (
+            <div className="mt-6 border-t border-stone-200 pt-5">
+              <h3 className="font-semibold">Tax and bank details</h3>
+              <dl className="mt-4 grid gap-4 sm:grid-cols-3">
+                {([["PAN", employee.payment.panNumber], ["SSF number", employee.payment.ssfNumber], ["Bank", employee.payment.bankName], ["Account holder", employee.payment.bankAccountName], ["Account number", employee.payment.bankAccountNumber]] as const).map(([label, value]) => (
+                  <div key={label}><dt className="field-label">{label}</dt><dd className="mt-1 break-all">{value ?? "Not set"}</dd></div>
+                ))}
+              </dl>
+            </div>
+          )}
           {employee.emergencyContact && (
             <div className="mt-6 border-t border-stone-200 pt-5">
               <h3 className="font-semibold">Emergency contact</h3>
@@ -148,6 +159,7 @@ export function EmployeeDetailPage() {
           canEdit={canEdit}
         />
       )}
+      </div>
       <EmploymentAssignments employee={employee} canEdit={canEdit} />
     </>
   );
@@ -255,7 +267,7 @@ function EmploymentAssignments({
           query.isError && <PeopleError key={index} error={query.error} />,
       )}
       {assignments.data && (
-        <div className="mt-6 space-y-6">
+        <div className="sheet mt-6">
           <History
             title="Employment records"
             items={assignments.data.employment}

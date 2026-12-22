@@ -26,7 +26,7 @@ export function UsersPage() {
     <CreateUserForm />
     {users.isLoading && <p className="mt-5" role="status">Loading users…</p>}{users.isError && <PeopleError error={users.error} />}
     {users.data?.length === 0 && <EmptyState>No user accounts yet.</EmptyState>}
-    <ul className="mt-6 space-y-4">{users.data?.map(user => <UserRow key={user.id + user.version} user={user} isSelf={user.id === me?.id} />)}</ul>
+    <ul className="sheet mt-6">{users.data?.map(user => <UserRow key={user.id + user.version} user={user} isSelf={user.id === me?.id} />)}</ul>
   </>
 }
 
@@ -68,7 +68,7 @@ function UserRow({ user, isSelf }: { user: UserAccount; isSelf: boolean }) {
   function toggle(role: RoleCode, on: boolean) { saveRoles.reset(); setRoles(current => on ? allRoles.filter(item => item === role || current.includes(item)) : current.filter(item => item !== role)) }
   return <li className="auth-panel" aria-labelledby={id + '-name'}>
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 id={id + '-name'} className="text-lg font-semibold">{user.displayName}{isSelf && <span className="text-sm font-normal text-stone-500"> (you)</span>}</h2>
+      <div className="min-w-0 break-words"><h2 id={id + '-name'} className="text-lg font-semibold">{user.displayName}{isSelf && <span className="text-sm font-normal text-stone-500"> (you)</span>}</h2>
         <p className="text-sm text-stone-600">{user.email} · {user.employeeCode ? `Employee ${user.employeeCode}` : 'Administrator account'}</p></div>
       <StatusBadge value={user.status === 'Blocked' ? 'Inactive' : user.status}>{user.status === 'Blocked' ? 'Deactivated' : user.isActive ? 'Can sign in' : user.status}</StatusBadge>
     </div>

@@ -256,3 +256,17 @@
 .otp-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: .74rem; color: #64748b; }
 .otp-email { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; background: #f1f6f5; padding: 6px 12px; font-size: .78rem; font-weight: 500; color: #24515a; }
 @media (max-width: 380px) { .otp-group { gap: 6px; } .otp-box { font-size: 1.3rem; border-radius: 10px; } }
+
+/* One surface with divided sections or rows, used instead of a stack of separate cards. Unlayered so it wins over the panel's own box. */
+.sheet { border: 1px solid #e1e7ee; border-radius: 14px; background: white; box-shadow: 0 2px 5px #142b3b03; }
+.sheet:empty { display: none; }
+.sheet > * { margin: 0; }
+.sheet > .auth-panel { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.sheet > :not(:first-child) { border-top: 1px solid #e8edf2; }
+ul.sheet > li.auth-panel { padding-top: 1rem; padding-bottom: 1rem; }
+/* Month view: one list on phones, a grid of days from the sm breakpoint. */
+@media (max-width: 639px) {
+  .day-grid { gap: 0; overflow: hidden; border: 1px solid #e1e7ee; border-radius: 14px; background: white; }
+  .day-grid > li { border-width: 0; border-radius: 0; }
+  .day-grid > li:not(:first-child) { border-top: 1px solid #e8edf2; }
+}

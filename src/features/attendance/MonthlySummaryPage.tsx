@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { EmptyState, PageHeader } from '../../components/shared/WorkspaceUI'
 import { apiRequest } from '../../services/api-client'
 import { useCurrentUser } from '../auth/api'
+import { downloadCsv } from '../../services/download'
 import { NoAccess, PeopleError } from '../people/shared'
 import { calendarKey, getCalendarMetadata } from '../scheduling/api'
 import { attendanceKey } from './api'
@@ -37,8 +38,8 @@ export function MonthlySummaryPage() {
   }
   const title = shown ? `${metadata.data?.months.find(item => item.value === shown.month)?.name ?? 'Month ' + shown.month} ${shown.year} BS` : 'Loading month…'
   return <>
-    <PageHeader eyebrow="Attendance" title="Monthly summary" description="Days worked, absences, leave and days off for each employee in a Nepali month." />
-    <div className="auth-panel mt-6 flex flex-wrap items-center gap-4">
+    <PageHeader eyebrow="Attendance" title="Monthly summary" description="Days worked, absences, leave and days off for each employee in a Nepali month." actions={summary.data && summary.data.items.length > 0 ? <button className="secondary-button" type="button" onClick={() => { const data = summary.data!; downloadCsv('monthly-summary-' + data.bsYear + '-' + String(data.bsMonth).padStart(2, '0') + '.csv', [['Employee code', 'Employee', ...columns.map(([, label]) => label)], ...data.items.map(row => [row.employeeCode, row.employeeName, ...columns.map(([key]) => row[key])])]) }}>Download CSV</button> : undefined} />
+    <div className="mt-6 flex flex-wrap items-center gap-4">
       <button className="secondary-button" type="button" disabled={!shown} onClick={() => move(-1)}>Previous month</button>
       <h2 className="text-xl font-semibold" aria-live="polite">{title}</h2>
       <button className="secondary-button" type="button" disabled={!shown} onClick={() => move(1)}>Next month</button>

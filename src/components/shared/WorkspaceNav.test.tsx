@@ -43,9 +43,8 @@ describe('workspace navigation', () => {
     expect(within(nav()).getByRole('link', { name: 'Payroll runs' })).toHaveClass('active')
     expect(within(nav()).getByRole('link', { name: 'Salaries' })).not.toHaveClass('active')
     expect(screen.getByText('Payroll › Payroll runs')).toBeInTheDocument()
+    expect(within(nav()).getByRole('button', { name: 'Administration' })).toHaveAttribute('aria-expanded', 'false')
     // A group with one permitted page is a plain link.
-    expect(within(nav()).getByRole('link', { name: 'Users' })).toBeInTheDocument()
-    expect(within(nav()).queryByRole('button', { name: 'Administration' })).not.toBeInTheDocument()
     expect(within(nav()).getByRole('link', { name: 'Work schedules' })).toBeInTheDocument()
     expect(within(nav()).queryByRole('button', { name: 'My work' })).not.toBeInTheDocument()
   })

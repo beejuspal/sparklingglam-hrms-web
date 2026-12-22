@@ -6,7 +6,10 @@ import { calendarKey, convertDate, getCalendarMetadata } from './api'
 
 /** Holds only a server-validated Gregorian value; editing clears the previous value. */
 export function BsDateField({ label, id, value, onChange, error, required = false, picker = false }: { label: string; id: string; value: string; onChange: (ad: string) => void; error?: string; required?: boolean; picker?: boolean }) {
-  const [open, setOpen] = useState(false)
+  const [clicked, setClicked] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const open = picker && (clicked || hovered)
+  const close = () => { setClicked(false); setHovered(false) }
   const [draft, setDraft] = useState<{ bs: string; ad: string | null } | null>(null)
   const [failure, setFailure] = useState('')
   const [pending, setPending] = useState(false)
@@ -33,9 +36,14 @@ export function BsDateField({ label, id, value, onChange, error, required = fals
   }
   const message = (editing ? failure : '') || error || (display.isError ? 'The Bikram Sambat date could not be loaded.' : '')
   return <Field label={label} htmlFor={id} error={message}>
-    <input id={id} className="text-input" type="text" inputMode="numeric" autoComplete="off" placeholder="2083-08-12" maxLength={10} required={required} value={editing ? draft.bs : display.data?.bs ?? ''} onChange={event => { void edit(event.target.value) }} onBlur={() => { if (editing && draft.bs && !/^\d{4}-\d{2}-\d{2}$/.test(draft.bs)) setFailure('Use a Bikram Sambat date in YYYY-MM-DD format.') }} aria-invalid={!!message} aria-describedby={id + (message ? '-error' : '-hint')} />
-    {picker && <button type="button" className="secondary-button mt-2" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close calendar' : 'Open Nepali calendar'}</button>}
-    {picker && open && <BsMonthPicker label={label} selected={editing ? draft.bs : display.data?.bs ?? ''} onPick={bs => { setOpen(false); void edit(bs) }} />}
+    {/* The calendar floats over the page: it opens on hover or click and closes on leaving, Escape or picking a day. */}
+    <div className="relative" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setClicked(false) }} onKeyDown={event => { if (event.key === 'Escape') close() }}>
+      <input id={id} className="text-input" type="text" inputMode="numeric" autoComplete="off" placeholder="2083-08-12" maxLength={10} required={required} value={editing ? draft.bs : display.data?.bs ?? ''} onChange={event => { void edit(event.target.value) }} onBlur={() => { if (editing && draft.bs && !/^\d{4}-\d{2}-\d{2}$/.test(draft.bs)) setFailure('Use a Bikram Sambat date in YYYY-MM-DD format.') }} onClick={() => setClicked(true)} onKeyDown={event => { if (picker && (event.key === 'ArrowDown' || event.key === 'Enter') && !open) { event.preventDefault(); setClicked(true) } }} aria-invalid={!!message} aria-describedby={id + (message ? '-error' : '-hint')} />
+      {/* Keeping the mouse-down default off leaves the textbox focused while days and months are clicked. */}
+      {open && <div className="absolute left-0 top-full z-20 w-full min-w-64 pt-1" onMouseDown={event => event.preventDefault()}>
+        <BsMonthPicker label={label} selected={editing ? draft.bs : display.data?.bs ?? ''} onPick={bs => { close(); void edit(bs) }} />
+      </div>}
+    </div>
     <p id={id + '-hint'} className="mt-2 text-xs text-stone-500" role={(editing && pending) || display.isFetching ? 'status' : undefined}>{editing && pending ? 'Checking Bikram Sambat date…' : display.isFetching ? 'Loading Bikram Sambat date…' : value ? 'Gregorian equivalent: ' + value : 'Bikram Sambat · YYYY-MM-DD'}</p>
   </Field>
 }
@@ -52,7 +60,7 @@ function BsMonthPicker({ label, selected, onPick }: { label: string; selected: s
   }
   const name = metadata.data?.months.find(item => item.value === number)?.name ?? month.slice(5)
   const offset = first.data ? new Date(first.data.ad + 'T00:00:00Z').getUTCDay() : 0
-  return <div role="group" aria-label={label + ' calendar'} className="mt-2 rounded-xl border border-stone-200 bg-white p-3">
+  return <div role="group" aria-label={label + ' calendar'} className="rounded-xl border border-stone-200 bg-white p-3 shadow-lg">
     <div className="flex items-center justify-between gap-2"><button type="button" className="secondary-button" aria-label="Previous month" disabled={!month} onClick={() => shift(-1)}>‹</button><p className="text-sm font-semibold" aria-live="polite">{month ? name + ' ' + year + ' BS' : 'Loading calendar…'}</p><button type="button" className="secondary-button" aria-label="Next month" disabled={!month} onClick={() => shift(1)}>›</button></div>
     {(first.isError || metadata.isError) && <p className="field-error mt-2" role="alert">This month could not be loaded.</p>}
     <div className="mt-2 grid grid-cols-7 gap-1 text-center text-xs">{['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(day => <span className="font-semibold text-stone-500" key={day}>{day}</span>)}
