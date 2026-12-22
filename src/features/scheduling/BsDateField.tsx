@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../../services/api-client'
 import { Field } from '../people/shared'
 import { calendarKey, convertDate, getCalendarMetadata } from './api'
 
 /** Holds only a server-validated Gregorian value; editing clears the previous value. */
-export function BsDateField({ label, id, value, onChange, error, required = false, picker = false }: { label: string; id: string; value: string; onChange: (ad: string) => void; error?: string; required?: boolean; picker?: boolean }) {
+export function BsDateField({ label, id, value, onChange, error, required = false, picker = false, action }: { label: string; id: string; value: string; onChange: (ad: string) => void; error?: string; required?: boolean; picker?: boolean; action?: ReactNode }) {
   const [clicked, setClicked] = useState(false)
   const [hovered, setHovered] = useState(false)
   const open = picker && (clicked || hovered)
@@ -37,12 +37,16 @@ export function BsDateField({ label, id, value, onChange, error, required = fals
   const message = (editing ? failure : '') || error || (display.isError ? 'The Bikram Sambat date could not be loaded.' : '')
   return <Field label={label} htmlFor={id} error={message}>
     {/* The calendar floats over the page: it opens on hover or click and closes on leaving, Escape or picking a day. */}
-    <div className="relative" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setClicked(false) }} onKeyDown={event => { if (event.key === 'Escape') close() }}>
+    {/* An action, such as a save button, sits level with the textbox rather than with the hint under it. */}
+    <div className={action ? 'flex flex-wrap items-center gap-3' : undefined}>
+    <div className={action ? 'relative w-56' : 'relative'} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setClicked(false) }} onKeyDown={event => { if (event.key === 'Escape') close() }}>
       <input id={id} className="text-input" type="text" inputMode="numeric" autoComplete="off" placeholder="2083-08-12" maxLength={10} required={required} value={editing ? draft.bs : display.data?.bs ?? ''} onChange={event => { void edit(event.target.value) }} onBlur={() => { if (editing && draft.bs && !/^\d{4}-\d{2}-\d{2}$/.test(draft.bs)) setFailure('Use a Bikram Sambat date in YYYY-MM-DD format.') }} onClick={() => setClicked(true)} onKeyDown={event => { if (picker && (event.key === 'ArrowDown' || event.key === 'Enter') && !open) { event.preventDefault(); setClicked(true) } }} aria-invalid={!!message} aria-describedby={id + (message ? '-error' : '-hint')} />
       {/* Keeping the mouse-down default off leaves the textbox focused while days and months are clicked. */}
       {open && <div className="absolute left-0 top-full z-20 w-full min-w-64 pt-1" onMouseDown={event => event.preventDefault()}>
         <BsMonthPicker label={label} selected={editing ? draft.bs : display.data?.bs ?? ''} onPick={bs => { close(); void edit(bs) }} />
       </div>}
+    </div>
+    {action}
     </div>
     <p id={id + '-hint'} className="mt-2 text-xs text-stone-500" role={(editing && pending) || display.isFetching ? 'status' : undefined}>{editing && pending ? 'Checking Bikram Sambat date…' : display.isFetching ? 'Loading Bikram Sambat date…' : value ? 'Gregorian equivalent: ' + value : 'Bikram Sambat · YYYY-MM-DD'}</p>
   </Field>
